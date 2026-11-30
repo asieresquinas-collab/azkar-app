@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 //  AZKAR PWA · Service Worker · Offline-first
 // ══════════════════════════════════════════════════════════════
-const CACHE_NAME = 'azkar-pwa-v756';
+const CACHE_NAME = 'azkar-pwa-v757';
 const ASSETS = [
   './',
   './index.html',
