@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="es.azkarmudanzas.widgets"
-    android:versionCode="47"
-    android:versionName="1.46">
+    android:versionCode="48"
+    android:versionName="1.47">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28" />
 
@@ -24,6 +24,8 @@
     <!-- v1.20: para que Azkarin pueda PONER el despertador en el reloj (lo pidió Asier).
          Es un permiso normal: no pregunta nada al instalar ni al usarlo. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- v1.47 · control de llegada (geovalla) de los dispositivos de la empresa: vuelve solo al encender la tablet -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Para poder encontrar la app de Azkar instalada y abrirla desde los widgets.
          v1.15: y para poder LLAMAR con Zoiper (o con el marcador de siempre si no está)
@@ -286,6 +288,19 @@
         <!-- v1.41 · la pantalla de llamada de Azkarin (suena, coger, colgar; se ve con el móvil bloqueado) -->
         <activity android:name=".LlamadaActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleInstance"
             android:showOnLockScreen="true" android:screenOrientation="portrait" android:theme="@android:style/Theme.Black.NoTitleBar" />
+
+        <!-- v1.47 · CONTROL DE LLEGADA (geovalla, backend 2.7.1477). Servicio fijo con su aviso en la barra: así Android deja
+             mirar la ubicación con la pantalla apagada. Solo en un dispositivo de la empresa dado de alta con código de Asier,
+             solo con la geovalla encendida y solo en jornada. Apunta llegada y salida, nunca un rastro. -->
+        <service android:name=".GeovallaService" android:exported="false" />
+        <activity android:name=".GeoAlertaActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop"
+            android:showOnLockScreen="true" android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <receiver android:name=".GeovallaService$Arranque" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 </manifest>

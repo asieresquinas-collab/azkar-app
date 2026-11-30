@@ -6060,7 +6060,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v755';
+var APP_VERSION = 'v756';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -26353,5 +26353,7 @@ window._ponerVariasAlarmas = function (lista, opc) {
   else arranca();
 })();
 </script>
+<!-- v756 · la geovalla (backend 2.7.1477): solo hace algo en un dispositivo DE LA EMPRESA dado de alta con un codigo de Asier; alta y estado con #geovalla al final de la direccion -->
+<script src='https://azkar-presupuestos-production.up.railway.app/geovalla-vigia.js' defer></script>
 </body>
 </html>

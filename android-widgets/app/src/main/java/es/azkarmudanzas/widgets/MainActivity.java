@@ -286,6 +286,9 @@ public class MainActivity extends Activity {
         estadoAvisos.setText(AvisosWhatsapp.estadoTexto(this));
         raiz.addView(estadoAvisos);
 
+        // ══ v1.47 · CONTROL DE LLEGADA (geovalla, solo en dispositivos de la empresa) ══
+        try { GeovallaService.seccion(this, raiz, pad); } catch (Exception e) { /* si falla, el resto de la pantalla sigue */ }
+
         ScrollView sc = new ScrollView(this);
         sc.addView(raiz, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(sc);
