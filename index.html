@@ -6075,7 +6075,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v757';
+var APP_VERSION = 'v758';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -13070,6 +13070,7 @@ async function fichaje_cargarBolsa() {
         '<div style="font-weight:800;font-size:15px">' + _bolsaEsc(t.nombre) + (t.dentro_ahora ? ' <span style="font-size:11px;color:#1a7a3f">· ' + _bolsaEsc(t.dentro_ahora) + '</span>' : '') + '</div>' +
         '<div>Bolsa: <b style="color:' + color + '">' + _bolsaEsc(t.bolsa) + '</b></div>' +
         '<div style="font-size:12px">' + _bolsaEsc(t.presencia_y_reconocidas) + '</div>' +
+        (t.origen_de_los_dias ? '<div style="font-size:11px;color:#666">' + _bolsaEsc(t.origen_de_los_dias) + '</div>' : '') +
         '<div style="font-size:12px">Horas extra: ' + _bolsaEsc(t.extras_del_ano) + '</div>' +
         (t.horas_extra_pendientes.length ? '<div style="font-size:12px;color:#8a5a00">Pendientes de compensar: ' + t.horas_extra_pendientes.map(_bolsaEsc).join(' · ') + '</div>' : '') +
         (t.horas_extra_vencidas.length ? '<div style="font-size:12px;color:#c0392b">Vencidas: ' + t.horas_extra_vencidas.map(_bolsaEsc).join(' · ') + '</div>' : '') +
