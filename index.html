@@ -4315,13 +4315,13 @@ async function PA_SOLO_DRIVE(){
     if (i) return i;
     i = document.createElement('input'); i.type = 'file'; i.id = id; i.style.display = 'none';
     if (camara) { i.accept = 'image/*'; i.setAttribute('capture', 'environment'); }
-    else { i.accept = 'image/*,application/pdf'; }
-    i.addEventListener('change', function () { var f = i.files && i.files[0]; i.value = ''; if (f) gastoSubir(f); });
+    else { i.accept = 'image/*,application/pdf'; i.multiple = true; }   // v759: varias a la vez (el ticket y el papel del pago con tarjeta)
+    i.addEventListener('change', function () { var fs = Array.prototype.slice.call(i.files || []); i.value = ''; if (fs.length > 1) _subirVarios(fs); else if (fs.length) gastoSubir(fs[0]); });
     document.body.appendChild(i); return i;
   }
   window.gastoElegirArchivo = function () {
     var capa = _capa('<div style="font-size:19px;font-weight:800;color:#1a7a3f">🧾 Subir un gasto</div>'
-      + '<div style="margin-top:6px;color:#555">Ticket o factura: la app mira cuál es y lo guarda en su carpeta de Drive.</div>'
+      + '<div style="margin-top:6px;color:#555">Ticket o factura: la app mira cuál es y lo guarda en su carpeta de Drive. Si te dan también el papel del pago con tarjeta, súbelo: lo reconoce y lo deja junto a su ticket (desde la galería puedes elegir los dos a la vez).</div>'
       + '<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">'
       + '<button id="gasto-foto" style="padding:18px;border:0;border-radius:12px;background:#1a7a3f;color:#fff;font-weight:800;font-size:18px">📷 Hacer foto</button>'
       + '<button id="gasto-pdf" style="padding:14px;border:0;border-radius:12px;background:#2376C5;color:#fff;font-weight:700;font-size:15px">📁 PDF o foto de la galería</button>'
@@ -4362,22 +4362,23 @@ async function PA_SOLO_DRIVE(){
   function _fechaBonita(f) { if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return ''; var p = f.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
 
   function _pintar(r) {
-    var esF = r.tipo === 'factura';
-    var titulo = esF ? '🧾 Es una FACTURA' : '🎫 Es un TICKET';
+    var esF = r.tipo === 'factura', esP = r.tipo === 'pago';
+    var titulo = esP ? '💳 Es el PAGO CON TARJETA' : esF ? '🧾 Es una FACTURA' : '🎫 Es un TICKET';
     var datos = [];
     if (r.proveedor) datos.push('<b>' + _esc(r.proveedor) + '</b>');
     if (r.concepto && !/^otro$/i.test(r.concepto)) datos.push(_esc(r.concepto));
     if (r.importe) datos.push('<b>' + _esc(String(r.importe).replace('.', ',')) + ' €</b>');
     if (r.fecha) datos.push(_fechaBonita(r.fecha));
-    var html = '<div style="font-size:20px;font-weight:800;color:' + (esF ? '#1B4F8A' : '#1a7a3f') + '">' + titulo + '</div>'
+    var html = '<div style="font-size:20px;font-weight:800;color:' + (esP ? '#6a3fb5' : esF ? '#1B4F8A' : '#1a7a3f') + '">' + titulo + '</div>'
       + (datos.length ? '<div style="margin-top:6px">' + datos.join(' · ') + '</div>' : '')
       + (r.aviso ? '<div style="margin-top:10px;padding:10px;border-radius:8px;background:#fff8e1;color:#7a5600">' + _esc(r.aviso) + '</div>' : '')
       + '<div style="margin-top:12px;color:#444">Guardado en <b>' + _esc(r.carpeta.ruta) + '</b> como<br><span style="font-size:13px;color:#666">' + _esc(r.archivo.nombre) + '</span></div>'
       + '<div id="gasto-estado" style="margin-top:8px;min-height:18px;font-size:13px;color:#1a7a3f"></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">'
-      + _btn('gasto-cambiar', esF ? 'Era un ticket' : 'Era una factura', '#E85C0D')
+      + (esP ? '<button id="gasto-cambiar" style="display:none"></button>' : _btn('gasto-cambiar', esF ? 'Era un ticket' : 'Era una factura', '#E85C0D'))
       + _btn('gasto-otro', '📷 Otro gasto', '#1a7a3f')
       + '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'
+      + (esP ? '' : _btn('gasto-pago', '💳 Añadir el pago con tarjeta', '#6a3fb5'))
       + _btn('gasto-abrir', 'Ver carpeta', '#2376C5')
       + _btn('gasto-borrar', 'Borrar', '#888')
       + _btn('gasto-cerrar', 'Cerrar', '#1B4F8A')
@@ -4386,6 +4387,7 @@ async function PA_SOLO_DRIVE(){
     var estado = document.getElementById('gasto-estado');
     document.getElementById('gasto-cerrar').onclick = function () { capa.remove(); };
     document.getElementById('gasto-otro').onclick = function () { capa.remove(); window.gastoElegirArchivo(); };
+    var bPago = document.getElementById('gasto-pago'); if (bPago) bPago.onclick = function () { capa.remove(); _input(true).click(); };
     document.getElementById('gasto-abrir').onclick = function () { window.open(r.carpeta.enlace, '_blank'); };
     document.getElementById('gasto-cambiar').onclick = function () {
       var nuevo = esF ? 'ticket' : 'factura'; estado.textContent = '⏳ Moviendo…';
@@ -4422,6 +4424,38 @@ async function PA_SOLO_DRIVE(){
     document.getElementById('gasto-cerrar3').onclick = function () { capa.remove(); };
     document.getElementById('gasto-ver').onclick = function () { window.open(r.existente.enlace, '_blank'); };
     document.getElementById('gasto-igual').onclick = function () { capa.remove(); gastoSubir(f, true); };
+  }
+
+  // v759: varias fotos a la vez (p. ej. el ticket y el papel del pago con tarjeta): una detrás de otra y un resumen al final
+  function _subirVarios(fs) {
+    var res = [];
+    var capa = _capa('<div style="font-size:18px;font-weight:700">⏳ Mirando <span id="gasto-n">1</span> de ' + fs.length + '…</div><div style="margin-top:8px;color:#555">Leo cada papel, miro si es ticket, factura o pago con tarjeta, y lo guardo en su carpeta.</div>');
+    var p = Promise.resolve();
+    fs.forEach(function (f, k) {
+      p = p.then(function () {
+        var n = document.getElementById('gasto-n'); if (n) n.textContent = String(k + 1);
+        if (f.size > 12 * 1024 * 1024) { res.push({ f: f, error: 'pesa más de doce megas' }); return; }
+        return _encoger(f).then(function (x) {
+          return fetch(RAILWAY_API + '/api/gastos/subir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base64: x.dataUrl, mime: x.mime, nombre: f.name || '' }) });
+        }).then(function (x) { return x.json(); })
+          .then(function (j) { if (j && j.offline) throw new Error('sin conexión'); if (!j.ok) throw new Error(j.error || 'no se pudo guardar'); res.push({ f: f, j: j }); })
+          .catch(function (e) { res.push({ f: f, error: e.message }); });
+      });
+    });
+    p.then(function () {
+      capa.remove();
+      var filas = res.map(function (r) {
+        if (r.error) return '<div style="margin-top:8px;color:#c00">❌ ' + _esc(r.f.name || 'archivo') + ': ' + _esc(r.error) + '</div>';
+        var j = r.j, ico = j.duplicado ? '⚠️' : j.tipo === 'pago' ? '💳' : j.tipo === 'factura' ? '🧾' : '🎫';
+        var que = j.duplicado ? 'Ya estaba guardado, no lo he repetido' : j.tipo === 'pago' ? (j.unidoA ? 'Pago con tarjeta, junto a su ' + (j.unidoA.tipo === 'factura' ? 'factura' : 'ticket') : 'Pago con tarjeta (aún sin su ticket)') : (j.tipo === 'factura' ? 'Factura' : 'Ticket') + ' guardado';
+        var datos = [j.proveedor, j.importe ? String(j.importe).replace('.', ',') + ' €' : '', _fechaBonita(j.fecha)].filter(Boolean).join(' · ');
+        return '<div style="margin-top:8px">' + ico + ' <b>' + _esc(que) + '</b>' + (datos ? '<br><span style="font-size:13px;color:#666">' + _esc(datos) + '</span>' : '') + '</div>';
+      }).join('');
+      var c2 = _capa('<div style="font-size:19px;font-weight:800;color:#1a7a3f">✅ Listo</div>' + filas
+        + '<div style="display:flex;gap:8px;margin-top:14px">' + _btn('gasto-otro2', '📷 Otro gasto', '#1a7a3f') + _btn('gasto-cerrar4', 'Cerrar', '#1B4F8A') + '</div>');
+      document.getElementById('gasto-otro2').onclick = function () { c2.remove(); window.gastoElegirArchivo(); };
+      document.getElementById('gasto-cerrar4').onclick = function () { c2.remove(); };
+    });
   }
 
   function gastoSubir(f, forzar) {
@@ -6075,7 +6109,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v758';
+var APP_VERSION = 'v759';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
