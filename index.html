@@ -6390,7 +6390,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v760';
+var APP_VERSION = 'v761';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -10671,6 +10671,7 @@ function apiHeaders(extra) {
 var _whatsappPdfLink = null;
 var _pdfLinkFrescoWA = null;   // v438: el PDF rehecho en ESTE envío (si no, no se manda enlace de PDF)
 var _motivoPdfWA = '';         // v534: POR QUÉ no salió el PDF — antes se perdía en la consola
+var _motivoFirmaWA = '';       // v761: POR QUÉ no salió el enlace de firma (antes se quedaba esperando sin fin)
 var _whatsappClientName = '';
 var _whatsappClientNum = ''; var _whatsappFirmaUrl = '';
 
@@ -10783,7 +10784,8 @@ async function _crearFirmaParaWA() {
     // v274: renombrar carpeta Drive con el nombre del cliente (igual que el envio por email)
     try {
       var _numRefWA = parseInt(number, 10);
-      if (clientName && clientName.trim() && _numRefWA >= 1000) await renameDriveFolder(_numRefWA, clientName);
+      // v761 · como mucho 10 s: poner el nombre a la carpeta no puede parar el envío (ver más abajo)
+      if (clientName && clientName.trim() && _numRefWA >= 1000) await Promise.race([renameDriveFolder(_numRefWA, clientName), new Promise(function (ok) { setTimeout(ok, 10000); })]);
     } catch(eRn) { console.warn('[Firma WA] rename folder:', eRn.message); }
     // v274: ocultar ZBE antes de capturar el HTML (igual que el envio por email)
     var zbeRecW = document.getElementById('zbe-f-recogida');
@@ -10795,12 +10797,33 @@ async function _crearFirmaParaWA() {
     var completeHTML = buildCompleteHTML(['page-dossier', 'page-presupuesto', 'page-contrato']);
     if (zbeRecW) zbeRecW.innerHTML = zbeRecHTMLW;
     if (zbeEntW) zbeEntW.innerHTML = zbeEntHTMLW;
-    var r = await fetch(RAILWAY_API + '/api/firma/crear', {
-      method: 'POST', headers: apiHeaders(),
-      body: JSON.stringify({ numero: number, nombre: clientName, email: clientEmail, telefono: clientTel, total: clientTotal, direccionRecogida: clientRec, direccionEntrega: clientEnt, fechaServicio: clientFecha, items: firmaItems, presupuestoHtml: completeHTML })
-    });
-    var d = await r.json();
-    if (!d || !d.ok) return '';
+    // ══════════════════════════════════════════════════════════════════════
+    //  🛑 v761 · NUNCA SE QUEDA «PENSANDO» PARA SIEMPRE (Asier, 9-dic-2026)
+    //  «le estoy dando para enviar el presupuesto por WhatsApp, se ha quedado
+    //   pensando y no lo manda» (7123, en el móvil, con el reloj de arena fijo).
+    //  Por qué pasaba: esta llamada (y la de poner nombre a la carpeta) no
+    //  tenían tiempo límite. Si la conexión del móvil se cortaba a mitad de
+    //  subir el presupuesto, la app se quedaba esperando una respuesta que ya
+    //  no iba a llegar nunca, con el botón bloqueado y sin decir nada.
+    //  Ahora: 60 segundos, un segundo intento, y si tampoco, lo dice claro.
+    // ══════════════════════════════════════════════════════════════════════
+    var _cuerpoFirma = JSON.stringify({ numero: number, nombre: clientName, email: clientEmail, telefono: clientTel, total: clientTotal, direccionRecogida: clientRec, direccionEntrega: clientEnt, fechaServicio: clientFecha, items: firmaItems, presupuestoHtml: completeHTML });
+    var d = null;
+    _motivoFirmaWA = '';
+    for (var _intF = 1; _intF <= 2 && !d; _intF++) {
+      var _ctlF = new AbortController();
+      var _tF = setTimeout(function () { _ctlF.abort(); }, 60000);
+      try {
+        if (_intF === 2) showSyncStatus('⏳ La conexión se ha cortado, lo intento otra vez...', 0);
+        var r = await fetch(RAILWAY_API + '/api/firma/crear', { method: 'POST', headers: apiHeaders(), body: _cuerpoFirma, signal: _ctlF.signal });
+        d = await r.json();
+      } catch (eF) {
+        d = null;
+        _motivoFirmaWA = (eF && eF.name === 'AbortError') ? 'el servidor no ha contestado en un minuto (la conexión del móvil va mal)' : 'no hay conexión con el servidor';
+        console.warn('[Firma WA] crear enlace, intento ' + _intF + ':', eF && eF.message);
+      } finally { clearTimeout(_tF); }
+    }
+    if (!d || !d.ok) { if (d && !_motivoFirmaWA) _motivoFirmaWA = String(d.error || 'el servidor no ha querido hacer el enlace'); return ''; }
 
     // v438 · Y EL PDF DE DRIVE, TAMBIÉN DE AHORA.
     // El mensaje lleva dos enlaces: «Ver presupuesto» (el PDF de Drive) y el de firmar.
@@ -10886,9 +10909,13 @@ async function enviarPresupuestoWhatsApp() {
     var _btnG = document.getElementById('btn-wa-pdf');
     if (_btnG) { _btnG.disabled = true; _btnG.innerHTML = '⏳'; }
     showSyncStatus('⏳ Preparando el presupuesto de ahora mismo para firmar...', 0);
-    var _fu = await _crearFirmaParaWA();
+    // v761 · el botón cuenta los segundos: se ve que está trabajando y no colgado
+    var _t0WA = Date.now();
+    var _relojWA = setInterval(function () { if (_btnG) _btnG.innerHTML = '⏳ ' + Math.round((Date.now() - _t0WA) / 1000) + ' s'; }, 1000);
+    var _fu = '';
+    try { _fu = await _crearFirmaParaWA(); } finally { clearInterval(_relojWA); }
     if (_btnG) { _btnG.disabled = false; _btnG.innerHTML = '📄 PDF'; }
-    if (!_fu) { showSyncStatus('', 1); alert('No he podido preparar el enlace de firma. Revisa la conexión e inténtalo otra vez.'); return; }
+    if (!_fu) { showSyncStatus('', 1); alert('No he podido preparar el enlace de firma' + (_motivoFirmaWA ? ': ' + _motivoFirmaWA : '') + '.\n\nNo se ha mandado nada. Vuelve a darle en un momento.'); return; }
     _whatsappFirmaUrl = _fu;
     _whatsappClientNum = _curRefWA;
     _whatsappClientName = (document.getElementById('f_nom') || {}).value || '';
