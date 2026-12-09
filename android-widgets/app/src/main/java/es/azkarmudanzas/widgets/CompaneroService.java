@@ -775,8 +775,11 @@ public class CompaneroService extends Service implements RecognitionListener {
         trozosId = enLlamada ? java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24) : null;
         if (trozosId != null) pedirTrozos(trozosId, miTurno);
         // v1.41 · Asier: «aunque tenga que esperar dos segundos, pero que me vaya contando». En llamada, si tarda, lo dice.
+        // v1.48 · Asier, 9-dic: «ya tengo un modelo que va mucho más rápido; podríamos tener una conversación más fluida sin el
+        //  "un momento, lo miro"». La llamada vuelve al modelo de casa (servidor 2.7.1530), que contesta en pocos segundos: la frase
+        //  ya no salta a los 2,5 s (cortaba el arranque de la respuesta), solo si pasan 8 s sin que haya dicho nada.
         if (enLlamada) {
-            ui.postDelayed(new Runnable() { @Override public void run() { if (vivo && enLlamada && fase == PENSANDO && turno == miTurno) dePaso("Un momento, lo miro."); } }, 2500);
+            ui.postDelayed(new Runnable() { @Override public void run() { if (vivo && enLlamada && fase == PENSANDO && turno == miTurno) dePaso("Un momento, lo miro."); } }, 8000);
             ui.postDelayed(new Runnable() { @Override public void run() { if (vivo && enLlamada && fase == PENSANDO && turno == miTurno) dePaso("Sigo con ello, ya casi está."); } }, 15000);
             ui.postDelayed(new Runnable() { @Override public void run() { if (vivo && enLlamada && fase == PENSANDO && turno == miTurno) dePaso("Me está llevando un poco más, no cuelgues."); } }, 40000);
         }
