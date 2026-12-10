@@ -6390,7 +6390,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v761';
+var APP_VERSION = 'v762';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -7382,6 +7382,14 @@ function actualizarCamposCargados(ref, data) {
 // v648 · qué ha tocado el usuario en el formulario y cuándo (para el escudo anti-pisado)
 window._camposTocados = window._camposTocados || {};
 window._rowsTocadasTs = window._rowsTocadasTs || 0;
+// v762 · ¿se quedan los artículos de la nube? Sí, si la nube es más nueva que la copia que sube y sus artículos son otros.
+window._escudo762 = function (nube, copia) {
+  if (!nube || !copia || !Array.isArray(nube.rows) || !Array.isArray(copia.rows)) return false;
+  if (!((nube.timestamp || 0) > (copia.timestamp || 0))) return false;
+  try { return JSON.stringify(nube.rows) !== JSON.stringify(copia.rows); } catch (e) { return false; }
+};
+// v762 · sin poder mirar la nube (sin cobertura): los artículos solo suben si el usuario los ha tocado después de su último guardado.
+window._aCiegas762 = function (rowsTocadasTs, ultimoGuardadoTs) { return !((rowsTocadasTs || 0) > (ultimoGuardadoTs || 0)); };
 (function () {
   function _toca(e) {
     try {
@@ -7476,7 +7484,8 @@ async function savePresupuestoFull(data) {
       var _adoptarNube = null, _conservados = [], _nubeHA = null, _leidaHA = false;
       try {
         if (window._fb && typeof window._fb.getDoc === 'function') {
-          var _snapN = await window._fb.getDoc(window._fb.doc(window._fb.db, 'presupuestos', ref));
+          var _refN = window._fb.doc(window._fb.db, 'presupuestos', ref);
+          var _snapN = (typeof window._fb.leerNube === 'function') ? await window._fb.leerNube(_refN, 5000) : await window._fb.getDoc(_refN);   // v762: del servidor, no de la copia del aparato
           _leidaHA = true;   // v732 · se ha podido mirar la nube (si no existe la ficha, es nueva)
           if (_snapN && _snapN.exists()) {
             var _nube = _snapN.data() || {}, _cts = _nube.timestamp || 0, _yoTs = window._lastSavedTimestamp || 0;
@@ -7497,6 +7506,12 @@ async function savePresupuestoFull(data) {
           }
         }
       } catch (eN) { console.warn('[v648 escudo] no se pudo mirar la nube:', eN && eN.message); }
+      // v762 · a ciegas (no se ha podido mirar la nube): los artículos que el usuario NO ha tocado no suben
+      if (!_leidaHA && fbData.rows !== undefined && window._aCiegas762(window._rowsTocadasTs, window._lastSavedTimestamp)) {
+        delete fbData.rows;
+        console.warn('[v762 escudo] sin poder mirar la nube: los artículos no suben (no los has tocado)');
+      }
+      fbData.__escudo = true;   // v762: este guardado ya ha pasado el escudo
       // v732 · QUIÉN CAMBIÓ QUÉ: lo que sube frente a lo que hay en la nube, apuntado con el nombre de quien tiene la sesión
       // (artículos añadidos, quitados o cambiados; campos). Si no se pudo mirar la nube, no se apunta nada a ciegas.
       try { if (_leidaHA && window._HA) { var _apHA = window._HA.apuntar(ref, _nubeHA, fbData); if (Object.keys(_apHA).length) { Object.assign(fbData, _apHA); fbData.__conHistorial = true; } } } catch (eH) { console.warn('[v732 historial]', eH && eH.message); }
@@ -7506,7 +7521,7 @@ async function savePresupuestoFull(data) {
       console.log('[savePresupuestoFull] Guardando campos=' + Object.keys(fbData).length + ' ts=' + fbData.timestamp);
       await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), fbData, { merge: true });
       savedFB = true;
-      delete fbData.__conHistorial;   // v732: la marca era solo para la subida
+      delete fbData.__conHistorial; delete fbData.__escudo;   // v732/v762: las marcas eran solo para la subida
       // v567: lo que acaba de subir CON valor cuenta como «cargado» — si luego se vacía, se borrará también
       try { actualizarCamposCargados(ref, data); } catch (e) {}
       // v648 · si se ha conservado algo de la nube, el formulario tiene que enseñarlo
@@ -8082,7 +8097,7 @@ async function initFirebase(config) {
   window._fbPendingConfig = config;
   try {
     const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-    const { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, deleteField } =
+    const { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, deleteField, getDocFromServer } =
       await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
     
     // getApps() evita el error "Firebase App already exists" en los reintentos
@@ -8116,16 +8131,35 @@ async function initFirebase(config) {
     // v732 · el historial de la ficha (_historialArticulos, _historialCampos) solo lo escribe quien lo ha calculado contra la nube
     // (savePresupuestoFull, con la marca __conHistorial). Una copia local entera que se sube por otro camino (EN MARCHA, PAGADO…)
     // no lo manda: si estuviera vieja, pisaría apuntes de otros. Lo demás de la copia sube igual que siempre.
-    var _setDocHA = function (refDoc, data, opts) {
+    // 🛑 v762 · LO QUE YA ESTÁ HECHO EN LA NUBE NO SE PISA (Asier, 10-dic-2026, Mari Carmen 7130: Azkarin puso 8 artículos y el
+    //  baúl; la app, con la ficha abierta de antes, subió su copia de UNA línea y los borró; «a Antonio le ha pasado también»).
+    //  El escudo v648 miraba la nube con getDoc, que al volver de segundo plano contesta con la copia guardada en el aparato
+    //  (la vieja): no veía nada nuevo y subía. Ahora (a) la nube se lee DEL SERVIDOR, con 5 s de tope; (b) toda copia entera
+    //  de una ficha que suba por otro camino (EN MARCHA, PAGADO, Sync, la cola de sin cobertura…) pasa por aquí: si la nube
+    //  es más nueva que esa copia, los ARTÍCULOS de la nube se quedan.
+    var _leerNube = function (refDoc, ms) {
+      return Promise.race([getDocFromServer(refDoc), new Promise(function (_, no) { setTimeout(function () { no(new Error('la nube no contesta')); }, ms || 5000); })]);
+    };
+    var _setDocHA = async function (refDoc, data, opts) {
       try {
         if (data && typeof data === 'object' && refDoc && refDoc.path && /^presupuestos\//.test(refDoc.path)) {
-          if (data.__conHistorial === true) { data = Object.assign({}, data); delete data.__conHistorial; }
-          else if ('_historialArticulos' in data || '_historialCampos' in data) { data = Object.assign({}, data); delete data._historialArticulos; delete data._historialCampos; }
+          var _conH = data.__conHistorial === true, _conE = data.__escudo === true;
+          data = Object.assign({}, data); delete data.__conHistorial; delete data.__escudo;
+          if (!_conH) { delete data._historialArticulos; delete data._historialCampos; }
+          if (!_conE && opts && opts.merge && Array.isArray(data.rows) && data.timestamp) {
+            var _nb = null;
+            try { var _sn = await _leerNube(refDoc, 5000); if (_sn && _sn.exists()) _nb = _sn.data() || {}; } catch (eL) { _nb = null; }
+            if (window._escudo762(_nb, data)) {
+              delete data.rows;
+              console.warn('[v762 escudo] ' + refDoc.path + ': la nube es más nueva que la copia que subía: sus artículos se quedan');
+              try { showSyncStatus('🛡️ Esta ficha tenía artículos más nuevos en la nube: NO se han pisado', 6000); } catch (eS) {}
+            }
+          }
         }
       } catch (e) {}
       return opts === undefined ? setDoc(refDoc, data) : setDoc(refDoc, data, opts);
     };
-    window._fb = { collection, doc, setDoc: _setDocHA, getDoc, getDocs, deleteDoc, onSnapshot, deleteField, db: firestoreDB };
+    window._fb = { collection, doc, setDoc: _setDocHA, getDoc, getDocs, deleteDoc, onSnapshot, deleteField, leerNube: _leerNube, db: firestoreDB };
 
     // v409 · Si estaba puesto el aviso de que no hay nube, se retira: ya la hay.
     try {
