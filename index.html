@@ -4706,19 +4706,47 @@ async function PA_SOLO_DRIVE(){
     document.getElementById('gasto-igual').onclick = function () { capa.remove(); gastoSubir(f, true); };
   }
 
+  // v763 · Asier, 11-dic-2026: «he intentado meter una foto de gasto y no me ha funcionado». El servidor se estaba reiniciando
+  //  (acababa de subirse una versión) y la app se rindió al primer intento. Ahora lo vuelve a intentar ella sola hasta 4 veces
+  //  (unos dos minutos). El servidor ya mira si el gasto está repetido, así que reintentar no lo guarda dos veces.
+  function _mandarGasto(cuerpo, alEsperar) {
+    var ESPERAS = [8000, 20000, 40000], n = 0;
+    function uno() {
+      return fetch(RAILWAY_API + '/api/gastos/subir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
+        .then(function (x) {
+          if (x.status === 502 || x.status === 503 || x.status === 504) throw new Error('__otra__');
+          return x.json().catch(function () { throw new Error(x.status >= 500 ? '__otra__' : 'El servidor no contestó bien (' + x.status + ')'); });
+        })
+        .then(function (j) { if (j && j.offline) throw new Error('__otra__'); return j; })
+        .catch(function (e) {
+          var red = e && (e.message === '__otra__' || e.name === 'TypeError' || /failed to fetch|network|load failed/i.test(String(e.message || '')));
+          if (!red) throw e;
+          if (n >= ESPERAS.length) throw new Error('No he podido hablar con el servidor después de ' + (n + 1) + ' intentos. La foto sigue en tu móvil: dale a «Volver a intentar» en un par de minutos.');
+          var ms = ESPERAS[n++];
+          try { if (alEsperar) alEsperar(n, Math.round(ms / 1000)); } catch (e2) {}
+          return new Promise(function (ok) { setTimeout(ok, ms); }).then(uno);
+        });
+    }
+    return uno();
+  }
+  function _avisoEspera(n, s) {
+    var d = document.getElementById('gasto-espera');
+    if (d) d.textContent = 'El servidor no contesta (se estará reiniciando). Lo vuelvo a intentar yo solo en ' + s + ' segundos… (intento ' + (n + 1) + ' de 4). No cierres.';
+  }
+
   // v759: varias fotos a la vez (p. ej. el ticket y el papel del pago con tarjeta): una detrás de otra y un resumen al final
   function _subirVarios(fs, nota) {
     var res = [];
-    var capa = _capa('<div style="font-size:18px;font-weight:700">⏳ Mirando <span id="gasto-n">1</span> de ' + fs.length + '…</div>' + (nota ? '<div style="margin-top:8px;color:#1B4F8A">' + _esc(nota) + '</div>' : '') + '<div style="margin-top:8px;color:#555">Leo cada papel, miro si es ticket, factura o pago con tarjeta, y lo guardo en su carpeta.</div>');
+    var capa = _capa('<div style="font-size:18px;font-weight:700">⏳ Mirando <span id="gasto-n">1</span> de ' + fs.length + '…</div>' + (nota ? '<div style="margin-top:8px;color:#1B4F8A">' + _esc(nota) + '</div>' : '') + '<div style="margin-top:8px;color:#555">Leo cada papel, miro si es ticket, factura o pago con tarjeta, y lo guardo en su carpeta.</div><div id="gasto-espera" style="margin-top:8px;color:#E85C0D;font-weight:600"></div>');
     var p = Promise.resolve();
     fs.forEach(function (f, k) {
       p = p.then(function () {
         var n = document.getElementById('gasto-n'); if (n) n.textContent = String(k + 1);
         if (f.size > 12 * 1024 * 1024) { res.push({ f: f, error: 'pesa más de doce megas' }); return; }
         return _encoger(f).then(function (x) {
-          return fetch(RAILWAY_API + '/api/gastos/subir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base64: x.dataUrl, mime: x.mime, nombre: f.name || '' }) });
-        }).then(function (x) { return x.json(); })
-          .then(function (j) { if (j && j.offline) throw new Error('sin conexión'); if (!j.ok) throw new Error(j.error || 'no se pudo guardar'); res.push({ f: f, j: j }); })
+          return _mandarGasto({ base64: x.dataUrl, mime: x.mime, nombre: f.name || '' }, _avisoEspera);
+        })
+          .then(function (j) { if (!j.ok) throw new Error(j.error || 'no se pudo guardar'); res.push({ f: f, j: j }); })
           .catch(function (e) { res.push({ f: f, error: e.message }); });
       });
     });
@@ -4741,11 +4769,11 @@ async function PA_SOLO_DRIVE(){
 
   function gastoSubir(f, forzar) {
     if (f.size > 12 * 1024 * 1024) { alert('El archivo pesa más de doce megas. Haz la foto con menos resolución o manda el PDF.'); return; }
-    var capa = _capa('<div style="font-size:18px;font-weight:700">⏳ Mirando el documento…</div><div style="margin-top:8px;color:#555">Un momento: leo si es ticket o factura, compruebo que no esté ya, y lo guardo en su carpeta de Drive.</div>');
+    var capa = _capa('<div style="font-size:18px;font-weight:700">⏳ Mirando el documento…</div><div style="margin-top:8px;color:#555">Un momento: leo si es ticket o factura, compruebo que no esté ya, y lo guardo en su carpeta de Drive.</div><div id="gasto-espera" style="margin-top:8px;color:#E85C0D;font-weight:600"></div>');
     _encoger(f).then(function (x) {
-      return fetch(RAILWAY_API + '/api/gastos/subir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base64: x.dataUrl, mime: x.mime, nombre: f.name || '', forzar: !!forzar }) });
-    }).then(function (x) { return x.json().catch(function () { throw new Error('El servidor no contestó bien (' + x.status + ')'); }); })
-      .then(function (j) { if (j && j.offline) throw new Error('Sin conexión con el servidor. Vuelve a intentarlo cuando tengas cobertura: el archivo sigue en tu móvil.'); if (!j.ok) throw new Error(j.error || 'no se pudo guardar'); if (j.duplicado) { _pintarDuplicado(j, f); return; } _pintar(j); })
+      return _mandarGasto({ base64: x.dataUrl, mime: x.mime, nombre: f.name || '', forzar: !!forzar }, _avisoEspera);
+    })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'no se pudo guardar'); if (j.duplicado) { _pintarDuplicado(j, f); return; } _pintar(j); })
       .catch(function (e) {
         capa.remove();
         var c2 = _capa('<div style="font-size:18px;font-weight:700;color:#c00">❌ No se ha guardado</div><div style="margin-top:8px;color:#444">' + _esc(e.message) + '</div><div style="display:flex;gap:8px;margin-top:14px">' + _btn('gasto-reint', 'Volver a intentar', '#1B4F8A') + _btn('gasto-cerrar2', 'Cerrar', '#888') + '</div>');
@@ -6390,7 +6418,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v762';
+var APP_VERSION = 'v763';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
