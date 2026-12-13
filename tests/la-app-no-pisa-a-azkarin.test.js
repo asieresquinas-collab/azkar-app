@@ -52,6 +52,8 @@ function montar(nube, opts) {
     actualizarCamposCargados: () => {},
     restoreFormData: (d) => { sandbox._restaurado = d; },
     queueOfflineOp: () => {},
+    // v764: los campos de estado que solo suben sus botones (se leen de la propia app, no se copian aquí)
+    CAMPOS_SOLO_BOTONES: JSON.parse(H.match(/var CAMPOS_SOLO_BOTONES = (\[[^\]]*\]);/)[1].replace(/'/g, '"')),
     rid: 0, _avisos: [], _restaurado: null
   };
   const src = fnSrc('savePresupuestoFull') + '\n' + fnSrc('syncToFirebase') + '\nreturn { savePresupuestoFull, syncToFirebase };';

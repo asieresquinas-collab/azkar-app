@@ -3767,6 +3767,43 @@ function selloDeFicha(){
 // v567 · Los botones del gestor (EN MARCHA, PAGADO, archivar, volver…) tocaban las banderas
 // de la ficha ABIERTA aunque el cliente tocado fuera OTRO. Con las banderas guardándose
 // siempre (true/false), eso marcaría al cliente equivocado. Solo se tocan si es el abierto.
+// v764 · LOS BOTONES DE ESTADO SOLO SUBEN EL ESTADO (Codex en la Sala, 13-dic-2026: al marcar «En marcha» desde una ficha
+// vieja, la app subía la copia ENTERA del aparato y podía pisar notas, la marca de envío y, sin conexión, devolver artículos
+// viejos: el escudo v762 no ve la nube sin cobertura). Ahora EN MARCHA, PAGADO, archivar, guardamuebles, volver atrás y la
+// relación de enseres suben a la nube SOLO los campos que cambian; lo que se quita, se borra en la nube con deleteField.
+// v764 · El estado EN MARCHA / PAGADO de la ficha abierta, tal y como está en la nube: lo que no viene, no está (una fecha
+// borrada en la nube se queda vacía aquí, no con la de antes).
+window._estadoDeLaNube = function (d) {
+  if (!d) return;
+  window._currentEnMarcha = !!d._enMarcha;
+  window._currentEnMarchaDate = d._enMarcha && d._enMarchaDate ? d._enMarchaDate : null;
+  window._currentPagado = !!d._pagadoFinalizado;
+  window._currentPagadoDate = d._pagadoFinalizado && d._pagadoFinalizadoDate ? d._pagadoFinalizadoDate : null;
+};
+// Campos de estado que SOLO cambian sus botones (y Azkarin en el servidor): el guardado de la ficha no los sube nunca.
+var CAMPOS_SOLO_BOTONES = ['_enMarcha', '_enMarchaDate', '_pagadoFinalizado', '_pagadoFinalizadoDate'];
+// cambios: { campo: valor } y null = quitarlo. Cambia la copia del aparato (si la hay) y sube SOLO esos campos. Si la ficha
+// no está en el aparato pero sí en la nube (Codex: la app la abre de la nube aunque falle guardarla en el móvil), se sube
+// igual; si no está en ningún sitio, no se crea una ficha fantasma con solo el estado.
+async function cambiarEstado(ref, cambios) {
+  var pres = null;
+  try { pres = await getPresupuesto(ref); } catch (e) { pres = null; }
+  if (pres) {
+    Object.keys(cambios).forEach(function (k) { if (cambios[k] === null) delete pres[k]; else pres[k] = cambios[k]; });
+    await savePresupuesto(pres);
+  }
+  if (!(firebaseConfigured && window._fb)) return !!pres;
+  var refDoc = window._fb.doc(window._fb.db, 'presupuestos', ref);
+  if (!pres) {
+    var existe = false;
+    try { var sn = (typeof window._fb.leerNube === 'function') ? await window._fb.leerNube(refDoc, 5000) : await window._fb.getDoc(refDoc); existe = !!(sn && sn.exists()); } catch (e) { existe = false; }
+    if (!existe) return false;
+  }
+  var solo = {};
+  Object.keys(cambios).forEach(function (k) { solo[k] = cambios[k] === null ? ((typeof window._fb.deleteField === 'function') ? window._fb.deleteField() : null) : cambios[k]; });
+  await window._fb.setDoc(refDoc, solo, { merge: true });
+  return true;
+}
 function estadoALaFichaAbierta(ref, cambios){
   try {
     var abierta = selloDeFicha();
@@ -6418,7 +6455,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v763';
+var APP_VERSION = 'v764';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -7467,6 +7504,7 @@ async function savePresupuestoFull(data) {
   // v126b: Para Firebase, NO enviar campos vacíos que podrían sobrescribir datos existentes
   // Con merge:true, los campos que NO están en el objeto se mantienen intactos en Firebase
   if (firebaseConfigured && window._fb) {
+    var _paraReintento = null;   // v764: lo mismo que se intentó subir, para el reintento
     try {
       // v129: NO hacer getDoc antes de guardar (causaba latencia y recargas del formulario)
       // La detección de cambios remotos la hace onSnapshot de forma pasiva
@@ -7494,9 +7532,13 @@ async function savePresupuestoFull(data) {
           });
         }
       } catch (eCC) { console.warn('[v567] campos vaciados:', eCC && eCC.message); }
+      // 🛑 v764 · EN MARCHA y PAGADO no viajan con el guardado de la ficha (Codex, 13-dic): un equipo con la ficha abierta
+      // devolvía el estado viejo al guardar una nota y deshacía lo que otro había cambiado con su botón. Los suben sus botones.
+      CAMPOS_SOLO_BOTONES.forEach(function (k) { delete fbData[k]; });
       // Siempre incluir timestamp y id
       fbData.timestamp = data.timestamp || Date.now();
       if (data.id) fbData.id = data.id;
+      _paraReintento = fbData;
       // v694 · huella de la subida (sin datos de nadie): versión de la app y QUÉ campos han subido. Para que el servidor,
       // cuando diga «falta la señal», pueda decir también «la última subida desde la app fue con v694 y llevaba estos campos»
       try { fbData._app = { v: (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'), cuando: Date.now(), campos: Object.keys(fbData).filter(function (k) { return k !== '_app'; }).slice(0, 60), abono_en_pantalla: String((document.getElementById('f_abono') || {}).value || '').slice(0, 20) }; } catch (eH) {}
@@ -7580,9 +7622,13 @@ async function savePresupuestoFull(data) {
         type: 'firebase',
         label: 'Sync Firebase ' + ref,
         ts: Date.now(),
-        fn: async () => {
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), data, { merge: true });
-        }
+        // 🛑 v764 · el reintento manda LO MISMO que el primer intento (Codex, 13-dic: mandaba la ficha entera de nuevo, con
+        // el estado viejo dentro, y deshacía la vuelta a Captación hecha desde otro equipo). Sin estado de botones, nunca.
+        fn: (function (envio) { return async () => {
+          var e2 = Object.assign({}, envio); delete e2.__conHistorial; delete e2.__escudo;
+          CAMPOS_SOLO_BOTONES.forEach(function (k) { delete e2[k]; });
+          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), e2, { merge: true });
+        }; })(_paraReintento || data)
       });
     }
   }
@@ -8258,6 +8304,8 @@ async function initFirebase(config) {
       if (hasChanges && window._currentPresupuestoRef) {
         for (const change of changes) {
           if ((change.type === 'modified') && change.doc.id === window._currentPresupuestoRef) {
+            // v764 · el estado de los botones cambia sin tocar la hora de guardado de la ficha: se coge SIEMPRE (Codex, 13-dic).
+            try { window._estadoDeLaNube(change.doc.data()); } catch (eEN) {}
             const remoteTs = change.doc.data().timestamp || 0;
             // v129: Solo recargar si el timestamp remoto es ESTRICTAMENTE mayor que el nuestro
             // (si es igual o menor, es nuestro propio guardado o datos viejos → ignorar)
@@ -8273,6 +8321,9 @@ async function initFirebase(config) {
                 // El usuario está escribiendo — solo mostrar aviso, NO recargar
                 console.log('[Azkar v129] Usuario editando, mostrando aviso sin recargar');
                 showSyncStatus('☁️ Azkarin (u otro dispositivo) ha cambiado esta ficha — guarda o pulsa Sync para verlo', 5000);
+                // v764 · el ESTADO de la nube manda también mientras se escribe (Codex, 13-dic: otro equipo devolvía la
+                // ficha a Captación y este, con la ficha abierta, seguía creyéndola EN MARCHA con su fecha vieja).
+                try { window._estadoDeLaNube(change.doc.data()); } catch (eEN) {}
                 // v648 · NO se sube el sello: si se subiera, el siguiente guardado pisaría lo de la
                 // nube con lo viejo del formulario. El escudo de savePresupuestoFull lo mira.
                 window._nubeMasNuevaTs = remoteTs;
@@ -8286,10 +8337,7 @@ async function initFirebase(config) {
                 if (!_v236_remoteHasRows && _v236_domRowsCount > 0) {
                   console.warn('[v236 ESCUDO onSnapshot] Cambio remoto SIN rows pero DOM tiene ' + _v236_domRowsCount + ' filas. NO se reescribe el DOM. Solo se actualizan flags de estado.');
                   // Actualizar solo metadatos (flags de estado), preservar rows del DOM
-                  if (remoteData._enMarcha !== undefined) window._currentEnMarcha = !!remoteData._enMarcha;
-                  if (remoteData._enMarchaDate) window._currentEnMarchaDate = remoteData._enMarchaDate;
-                  if (remoteData._pagadoFinalizado !== undefined) window._currentPagado = !!remoteData._pagadoFinalizado;
-                  if (remoteData._pagadoFinalizadoDate) window._currentPagadoDate = remoteData._pagadoFinalizadoDate;
+                  window._estadoDeLaNube(remoteData);   // v764: también la fecha borrada en la nube
                   if (remoteData._guardamuebles !== undefined) window._currentGuardamuebles = !!remoteData._guardamuebles;
                   if (remoteData._plataforma !== undefined) window._currentPlataforma = !!remoteData._plataforma;
                   if (remoteData._oruga !== undefined) window._currentOruga = !!remoteData._oruga;
@@ -10352,17 +10400,8 @@ async function moverEnMarcha(ref) {
     });
     var data = await res.json();
     if (data.success) {
-      // Marcar como en_marcha en IndexedDB
-      var pres = await getPresupuesto(ref);
-      if (pres) {
-        pres._enMarcha = true;
-        pres._enMarchaDate = Date.now();
-        await savePresupuesto(pres);
-        // Sync a Firebase
-        if (firebaseConfigured && window._fb) {
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-        }
-      }
+      // v764: en el aparato y en la nube, solo el estado
+      await cambiarEstado(ref, { _enMarcha: true, _enMarchaDate: Date.now() });
       // v124: Estados en variables globales (datos van a Firebase via setDoc merge)
       // v567: SOLO si el cliente tocado es el que está abierto en pantalla (si no, se marcaba al equivocado)
       estadoALaFichaAbierta(ref, { _currentEnMarcha: true, _currentEnMarchaDate: Date.now() });
@@ -10372,12 +10411,7 @@ async function moverEnMarcha(ref) {
       openMgr();
     } else {
       await _fallaMover(data, ref, async function () {
-        var pr = await getPresupuesto(ref);
-        if (pr) {
-          pr._enMarcha = true; pr._enMarchaDate = Date.now();
-          await savePresupuesto(pr);
-          if (firebaseConfigured && window._fb) await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pr, { merge: true });
-        }
+        await cambiarEstado(ref, { _enMarcha: true, _enMarchaDate: Date.now() });   // v764
         estadoALaFichaAbierta(ref, { _currentEnMarcha: true, _currentEnMarchaDate: Date.now() });   // v567
       }, 'EN MARCHA');
     }
@@ -10428,15 +10462,7 @@ async function moverPagadoFinalizado(ref) {
     // v413: el marcado del estado, aparte, para poder hacerlo también cuando la carpeta
     // ya la habían movido a mano y Drive no tiene nada que mover.
     var _marcarPagado = async function () {
-      var pres = await getPresupuesto(ref);
-      if (pres) {
-        pres._pagadoFinalizado = true;
-        pres._pagadoFinalizadoDate = Date.now();
-        await savePresupuesto(pres);
-        if (firebaseConfigured && window._fb) {
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-        }
-      }
+      await cambiarEstado(ref, { _pagadoFinalizado: true, _pagadoFinalizadoDate: Date.now() });   // v764
       estadoALaFichaAbierta(ref, { _currentPagado: true, _currentPagadoDate: Date.now() });   // v567: solo si es la abierta
     };
     if (data.success) {
@@ -10469,15 +10495,7 @@ async function moverPagadoAnual(ref) {
     var data = await res.json();
     if (data.success) {
       // Marcar como archivado en IndexedDB
-      var pres = await getPresupuesto(ref);
-      if (pres) {
-        pres._archivado2026 = true;
-        pres._archivadoDate = Date.now();
-        await savePresupuesto(pres);
-        if (firebaseConfigured && window._fb) {
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-        }
-      }
+      await cambiarEstado(ref, { _archivado2026: true, _archivadoDate: Date.now() });   // v764
       // v567: si es la ficha abierta, la memoria también lo sabe (si no, el siguiente guardado
       // automático la desarchivaría, porque ahora las casillas se guardan siempre true/false)
       estadoALaFichaAbierta(ref, { _currentArchivado2026: true });
@@ -10509,18 +10527,7 @@ async function moverGuardamueblesEnMarcha(ref) {
     var data = await res.json();
     if (data.success) {
       // Quitar marca de pagado, poner en marcha otra vez
-      var pres = await getPresupuesto(ref);
-      if (pres) {
-        pres._pagadoFinalizado = false;
-        delete pres._pagadoFinalizadoDate;
-        pres._enMarcha = true;
-        pres._guardamuebles = true;
-        pres._guardamueblesDate = Date.now();
-        await savePresupuesto(pres);
-        if (firebaseConfigured && window._fb) {
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-        }
-      }
+      await cambiarEstado(ref, { _pagadoFinalizado: false, _pagadoFinalizadoDate: null, _enMarcha: true, _guardamuebles: true, _guardamueblesDate: Date.now() });   // v764
       // v567: y la memoria de la ficha abierta, si es esta
       if (estadoALaFichaAbierta(ref, { _currentPagado: false, _currentPagadoDate: null, _currentEnMarcha: true, _currentGuardamuebles: true })) {
         try { if (typeof updateGuardamueblesUI === 'function') updateGuardamueblesUI(true); } catch (e) {}
@@ -10543,17 +10550,7 @@ async function volverAEnMarcha(ref) {
   showSyncStatus('↩️ Devolviendo a En Marcha...', 0);
   try {
     // 1) Cambiar el ESTADO siempre (es lo que mueve al cliente de sección en la app)
-    var pres = await getPresupuesto(ref);
-    if (pres) {
-      pres._pagadoFinalizado = false;
-      delete pres._pagadoFinalizadoDate;
-      pres._enMarcha = true;
-      pres._enMarchaDate = Date.now();
-      await savePresupuesto(pres);
-      if (firebaseConfigured && window._fb) {
-        await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-      }
-    }
+    await cambiarEstado(ref, { _pagadoFinalizado: false, _pagadoFinalizadoDate: null, _enMarcha: true, _enMarchaDate: Date.now() });   // v764
     estadoALaFichaAbierta(ref, { _currentPagado: false, _currentPagadoDate: null, _currentEnMarcha: true });   // v567: solo si es la abierta
     // 2) Intentar mover la carpeta de Drive (si existe). Si no, NO bloquea el cambio de estado.
     var aviso = '';
@@ -10577,17 +10574,7 @@ async function volverACaptacion(ref) {
   showSyncStatus('↩️ Devolviendo a Captación...', 0);
   try {
     // 1) Cambiar el ESTADO siempre (es lo que mueve al cliente de sección en la app)
-    var pres = await getPresupuesto(ref);
-    if (pres) {
-      pres._pagadoFinalizado = false;
-      delete pres._pagadoFinalizadoDate;
-      pres._enMarcha = false;
-      delete pres._enMarchaDate;
-      await savePresupuesto(pres);
-      if (firebaseConfigured && window._fb) {
-        await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-      }
-    }
+    await cambiarEstado(ref, { _pagadoFinalizado: false, _pagadoFinalizadoDate: null, _enMarcha: false, _enMarchaDate: null });   // v764
     estadoALaFichaAbierta(ref, { _currentPagado: false, _currentPagadoDate: null, _currentEnMarcha: false, _currentEnMarchaDate: null });   // v567: solo si es la abierta
     // 2) Intentar mover la carpeta de Drive (si existe). Si no, NO bloquea el cambio de estado.
     var aviso = '';
@@ -13400,10 +13387,7 @@ async function generarRelacionPDF(enviarEmail){
           enviado: enviarEmail,
           num: relNum
         });
-        await savePresupuesto(pres);
-        if(firebaseConfigured && window._fb){
-          await window._fb.setDoc(window._fb.doc(window._fb.db, 'presupuestos', ref), pres, { merge: true });
-        }
+        await cambiarEstado(ref, { _relaciones: pres._relaciones });   // v764: solo la relación de enseres
       }
       var msg = '✅ Relación de enseres guardada en Drive → carpeta ' + ref;
       if(enviarEmail) msg += ' y enviada por email a ' + email;
