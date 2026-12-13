@@ -3228,6 +3228,18 @@ function _normAbono(){
   var n=parseFloat(v.indexOf(',')>=0 ? v.replace(/\./g,'').replace(',','.') : v);
   if(isFinite(n)){ el.value=(Math.round(n*100)/100).toFixed(2); calcAbono(); try{ if(typeof window.debouncedAutoSave==='function') window.debouncedAutoSave(); }catch(e){} }
 }
+// v765 · Codex (Sala #329): antes de que Azkarin mande el PDF, el total de pantalla tiene que ser el aprobado (el de la ficha guardada,
+//  total_aprobado_con_iva del servidor). Devuelve el texto de por qué NO se manda, o '' si se puede. Sin dato del servidor, no frena.
+function _leerEuros(txt){ var s=String(txt||'').replace(/[^\d,.-]/g,''); if(s.indexOf(',')>=0) s=s.replace(/\./g,'').replace(',','.'); var n=parseFloat(s); return isFinite(n)?n:null; }
+function _totalDistintoDelAprobado(aprobado){
+  if(aprobado==null||aprobado===''||!isFinite(Number(aprobado))) return '';
+  try{ if(typeof CA==='function') CA(); }catch(e){}
+  var totEl=document.getElementById('t_t');
+  var enPantalla=totEl?_leerEuros(totEl.textContent):null;
+  if(enPantalla==null) return '⛔ No lo he mandado: no puedo leer el total de la pantalla para comprobar que es el aprobado ('+FM(Number(aprobado))+'). Abre la ficha y vuelve a pedirlo.';
+  if(Math.abs(enPantalla-Number(aprobado))>0.02) return '⛔ No lo he mandado: en pantalla la ficha suma '+FM(enPantalla)+' y lo aprobado es '+FM(Number(aprobado))+' (con IVA). Guarda o deshaz los cambios de la ficha y vuelve a pedirlo.';
+  return '';
+}
 function calcAbono(){
   var totEl=document.getElementById('t_t');
   var abonoEl=document.getElementById('f_abono');
@@ -6455,7 +6467,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v764';
+var APP_VERSION = 'v765';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -21139,6 +21151,10 @@ async function doResetWithCode() {
                 await loadPresupuesto(refEnviar);
                 await new Promise(function(r) { setTimeout(r, 2000); });
               }
+              // v765 · Codex (Sala #329): el PDF sale de lo que hay en pantalla. Si la ficha estaba abierta con un precio cambiado sin
+              //  guardar, el total no es el que Asier acaba de aprobar: no se envía.
+              var _parado = _totalDistintoDelAprobado(data.datos.total_aprobado_con_iva);
+              if (_parado) { addMsg('bot', _parado); chatHistorial.push({ role: 'assistant', content: _parado }); return; }
               await PA();
               addMsg('bot', '✅ Presupuesto completo enviado correctamente con dossier, presupuesto y contrato.');
               chatHistorial.push({ role: 'assistant', content: 'Presupuesto completo enviado por el flujo real PA().' });
