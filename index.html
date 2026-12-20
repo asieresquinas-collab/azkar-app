@@ -3192,6 +3192,9 @@ function _lineaFueraDelDescuento(nombre, fila) {
   if (PROMO_CONCEPTOS_EXCLUIDOS.indexOf(n) >= 0) return true;
   if (/^permisos?\b/i.test(n)) return true;
   if (/\(2[ºo] del cambio\)/i.test(n)) return true;
+  // v769 (Asier, 20-dic: «las cajas hechas no se le tiene que aplicar el descuento»): cualquier línea de cajas, bultos o maletas
+  //  aunque el nombre esté escrito a mano («Cajas hechas», «Hacer cajas grandes», «Bultos sueltos»). La caja fuerte es un mueble.
+  if (/^(?:hacer\s+)?cajas?\b(?!\s+fuerte)|^bultos?\b|^maletas?\b/i.test(n)) return true;
   return false;
 }
 function _asegurarDtoMedida() {
@@ -6560,7 +6563,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v768';
+var APP_VERSION = 'v769';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.

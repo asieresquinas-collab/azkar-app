@@ -129,6 +129,9 @@ r = medida(JAVIER, 'abc', true);
 c('E7 · sin número (o más de 90) no toca nada y lo dice', String(r.d[1]) === '0' && r.cas === 0 && r.win._promoManual === true && /entre 0 y 90/.test(r.msg) && /entre 0 y 90/.test(medida(JAVIER, '95', false).msg), r.msg);
 r = medida([JAVIER[0], JAVIER[3], JAVIER[4]], '10', true);
 c('E8 · si solo hay salida, cajas y permisos lo dice y no apaga la promo', /No hay ninguna línea/.test(r.msg) && r.win._promoManual === true, r.msg);
+r = medida([{ nombre: 'Hacer cajas', u: 10, p: 4 }, { nombre: 'Cajas hechas', u: 5, p: 6 }, { nombre: 'Bultos', u: 3, p: 8 }, { nombre: 'Caja perchero', u: 2, p: 9 }, { nombre: 'Hacer cajas grandes', u: 2, p: 9 }, { nombre: 'Maletas', u: 2, p: 6 }, { nombre: 'Caja fuerte', u: 1, p: 300 }, { nombre: 'Cajonera', u: 1, p: 30 }], '10', false);
+c('E8b · 🛑 v769 · las cajas hechas, hacer cajas, bultos, perchero y maletas NO llevan descuento, se llamen como se llamen', r.d.slice(0, 6).every(x => String(x) === '0'), r.d.join(' | '));
+c('E8c · la caja fuerte y la cajonera son muebles: sí lo llevan', String(r.d[6]) === '10' && String(r.d[7]) === '10', r.d.join(' | '));
 c('E9 · la casilla se pinta debajo del botón de la promo', /btn\.parentNode\.insertBefore\(caja, btn\.nextSibling\);/.test(h) && /DESCUENTO A TU MEDIDA/.test(h) && /onclick="descuentoAMedida\(\)"/.test(h));
 c('E10 · y el descuento sale en grande en el total', /_plab\.textContent = 'DESCUENTO APLICADO'/.test(h) && /promoEl\.style\.fontSize = '19px'/.test(h));
 
