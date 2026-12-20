@@ -3176,6 +3176,70 @@ function actualizarBannerPromo() {
   btn.style.color = activa ? '#fff' : '#666';
   btn.querySelector('.promo-label').textContent = activa ? 'PROMO 20% ACTIVADA' : 'ACTIVAR PROMO 20%';
   btn.querySelector('.promo-sub').textContent = activa ? 'Descuento del 20% aplicado. Pulsa para desactivar.' : 'Pulsa para aplicar un 20% de descuento (no aplica a la salida ni a cajas/bultos).';
+  _asegurarDtoMedida();   // v768
+}
+// ══════════════════════════════════════════════════════════════════════════
+//  v768 · DESCUENTO A TU MEDIDA (Asier, 20-dic-2026): «en el mismo sitio donde le das un 20 % y se hace todo 20 %, que puedas
+//  poner tú el porcentaje que quieras; que no lo haga en los permisos ni en las cajas». Debajo del botón de la promo hay una
+//  casilla para el porcentaje y un botón: lo pone en la columna Dto. % de todas las líneas menos la salida, el servicio base,
+//  las cajas y bultos, los permisos, lo que va entre dos y la línea del cambio. Es el descuento de línea de siempre (el que ya
+//  entiende el servidor), así que el total cuadra en todas partes; y desde la v767 el cliente lo ve en el total del papel.
+//  Con 0 se quita. Si estaba puesta la promo del 20 %, se apaga para que no se sumen los dos.
+// ══════════════════════════════════════════════════════════════════════════
+function _lineaFueraDelDescuento(nombre, fila) {
+  if (fila && (fila.getAttribute('data-fijo') === 'salida' || fila.getAttribute('data-2p'))) return true;
+  var n = String(nombre || '').trim();
+  if (PROMO_CONCEPTOS_EXCLUIDOS.indexOf(n) >= 0) return true;
+  if (/^permisos?\b/i.test(n)) return true;
+  if (/\(2[ºo] del cambio\)/i.test(n)) return true;
+  return false;
+}
+function _asegurarDtoMedida() {
+  try {
+    if (document.getElementById('dto-medida')) return;
+    var btn = document.getElementById('promo-quincenal-banner');
+    if (!btn || !btn.parentNode) return;
+    var caja = document.createElement('div');
+    caja.id = 'dto-medida'; caja.className = 'no-pdf';
+    caja.setAttribute('style', 'margin:8px 26px 0;background:#F3F6FA;border:1px solid #c9d3e0;border-radius:8px;padding:10px 14px;font-family:Barlow Condensed,sans-serif;color:#1c3d6e');
+    caja.innerHTML = '<div style="font-weight:800;font-size:15px;letter-spacing:.5px">DESCUENTO A TU MEDIDA</div>'
+      + '<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">'
+      + '<input type="text" inputmode="decimal" id="dto-medida-pct" placeholder="10" style="width:70px;padding:8px;font-size:16px;border:1px solid #9fb0c6;border-radius:6px;text-align:center"> <span style="font-size:16px;font-weight:700">%</span>'
+      + '<button type="button" onclick="descuentoAMedida()" style="background:#E85C0D;color:#fff;border:none;border-radius:6px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer">Aplicar a todo</button>'
+      + '</div>'
+      + '<div style="font-size:12px;margin-top:5px;opacity:.85">No toca la salida, las cajas y bultos ni los permisos. Con 0 se quita.</div>'
+      + '<div id="dto-medida-msg" style="font-size:13px;margin-top:5px;font-weight:700"></div>';
+    btn.parentNode.insertBefore(caja, btn.nextSibling);
+  } catch (e) {}
+}
+function descuentoAMedida() {
+  var inp = document.getElementById('dto-medida-pct'), msg = document.getElementById('dto-medida-msg');
+  var di = function (t) { if (msg) msg.textContent = t; };
+  var crudo = String(inp ? inp.value : '').replace('%', '').replace(',', '.').trim();
+  var pct = parseFloat(crudo);
+  if (crudo === '' || !isFinite(pct) || pct < 0 || pct > 90) { di('Pon un porcentaje entre 0 y 90.'); return; }
+  pct = Math.round(pct * 100) / 100;
+  var rows = document.querySelectorAll('.cr'), n = 0, fuera = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var cInp = rows[i].querySelector('input[list="dl"]');
+    var nombre = cInp ? cInp.value.trim() : '';
+    var ns = rows[i].querySelectorAll('input[type=number]');
+    if (!ns || ns.length < 3) continue;
+    var u = parseFloat(ns[0].value) || 0, p = parseFloat(ns[1].value) || 0;
+    if (!(u > 0 && p > 0)) continue;
+    if (_lineaFueraDelDescuento(nombre, rows[i])) { fuera++; continue; }
+    ns[2].value = pct; n++;
+  }
+  var apagada = false;
+  if (pct > 0 && n > 0 && isPromoQuincenal()) { window._promoManual = false; apagada = true; try { actualizarBannerPromo(); } catch (e) {} }
+  if (!window._presupuestoLoading) window._rowsTocadasTs = Date.now();
+  CA();
+  try { avisoPromoSinEfecto(); } catch (e) {}
+  try { if (typeof window.debouncedAutoSave === 'function') window.debouncedAutoSave(); } catch (e) {}
+  if (!n) { di('No hay ninguna línea a la que ponérselo: solo hay salida, cajas o permisos.'); return; }
+  di((pct > 0 ? '✓ ' + String(pct).replace('.', ',') + ' % puesto en ' + n + ' línea' + (n > 1 ? 's' : '') : '✓ Descuento quitado de ' + n + ' línea' + (n > 1 ? 's' : ''))
+    + (fuera ? ' (' + fuera + ' sin tocar: salida, cajas o permisos)' : '') + '.'
+    + (apagada ? ' He apagado la promo del 20 % para que no se sumen.' : '') + ' Guárdalo para que se le vea al cliente.');
 }
 
 function CA(){
@@ -3225,6 +3289,13 @@ function CA(){
   if (promoEl) promoEl.textContent = hayDto ? '-' + FM(dtoTotal) : '';
   var promoRow = document.getElementById('tr_promo');
   if (promoRow) promoRow.style.display = hayDto ? 'flex' : 'none';
+  // v768 · y en GRANDE, que es lo que se le vende («si no lo ven, es como si no hicieras nada»)
+  try {
+    if (promoEl) { promoEl.style.fontSize = '19px'; promoEl.style.fontWeight = '800'; }
+    var _plab = promoRow && promoRow.querySelector ? promoRow.querySelector('.tl') : null;
+    if (_plab) { _plab.style.fontSize = '17px'; _plab.style.fontWeight = '800'; _plab.textContent = 'DESCUENTO APLICADO'; }
+  } catch (eG) {}
+  try { _asegurarDtoMedida(); } catch (eM) {}
   var sinDtoRow = document.getElementById('tr_sindto');
   if (!sinDtoRow && promoRow && promoRow.parentNode) {
     sinDtoRow = document.createElement('div');
@@ -6489,7 +6560,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v767';
+var APP_VERSION = 'v768';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -11617,6 +11688,9 @@ function buildCompleteHTML(pageIds) {
     var promoEls = [];
     var pe1 = el.querySelector('#promo-quincenal-banner');
     if (pe1) { promoEls.push({el:pe1, parent:pe1.parentNode, next:pe1.nextSibling}); pe1.parentNode.removeChild(pe1); }
+    // v768 · y la casilla del «descuento a tu medida», que es otro mando de la app: fuera del papel siempre
+    var pe1b = el.querySelector('#dto-medida');
+    if (pe1b) { promoEls.push({el:pe1b, parent:pe1b.parentNode, next:pe1b.nextSibling}); pe1b.parentNode.removeChild(pe1b); }
     // v767 · la línea del descuento (y la de «Precio sin descuento») se quedan si hay descuento de promo O de líneas; si no hay
     //  ninguno (las filas están escondidas), se quitan del papel como antes.
     ['#tr_sindto', '#tr_promo'].forEach(function (sel) {
