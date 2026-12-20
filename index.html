@@ -3182,6 +3182,7 @@ function CA(){
   var base=0;
   var promo = isPromoQuincenal();
   var basePromo = 0; // Importe del descuento promo
+  var baseDto = 0;   // v767 · lo que quitan los descuentos puestos a mano en las líneas (la columna Dto. %)
   var rows=document.querySelectorAll('.cr');
   for(var i=0;i<rows.length;i++){
     var cInp=rows[i].querySelector('input[list="dl"]');
@@ -3191,6 +3192,7 @@ function CA(){
     var p=parseFloat(ns[1].value)||0;
     var d=parseFloat(ns[2].value)||0;
     var t=u*p*(1-d/100);
+    if (d > 0 && u * p > 0) baseDto += u * p - t;   // v767
     // v188: Promo quincenal — 20% dto excepto cajas/bultos
     // v393: lo que va ENTRE DOS no lleva descuento de ningún tipo, tampoco la promo:
     // si no, el recargo que cubre a la segunda persona se lo comería el descuento.
@@ -3212,10 +3214,30 @@ function CA(){
   SE('t_t',tot?FM(tot):'—'); SE('t_d',dep?FM(dep):'—'); SE('t_s',dep?FM(dep):'—');
   SE('c_tot',tot?FM(tot):'—');
   // v188: Mostrar descuento promo en totales
+  // v767 · EL DESCUENTO DE LAS LÍNEAS TAMBIÉN SE VE (Asier, 20-dic-2026, presupuesto de Javier 7148): «le he hecho un 10 % en
+  //  algunos artículos y cuando se ha impreso no se ve… si haces un descuento y no lo ven, es como si no hicieras nada». Desde la
+  //  v403 el PDF enseña el precio ya rebajado y esconde la columna Dto. % (para que no compare línea a línea: eso se queda igual).
+  //  Ahora el total dice cuánto se le ha quitado: «Precio sin descuento» y «Descuento aplicado», sumando el descuento puesto a
+  //  mano en las líneas y el de la promo. Sin descuento ninguno, las dos filas no salen.
+  var dtoTotal = (promo ? basePromo : 0) + baseDto;
+  var hayDto = dtoTotal > 0.005;
   var promoEl = document.getElementById('t_promo');
-  if (promoEl) promoEl.textContent = promo && basePromo > 0 ? '-' + FM(basePromo) : '';
+  if (promoEl) promoEl.textContent = hayDto ? '-' + FM(dtoTotal) : '';
   var promoRow = document.getElementById('tr_promo');
-  if (promoRow) promoRow.style.display = promo && basePromo > 0 ? 'flex' : 'none';
+  if (promoRow) promoRow.style.display = hayDto ? 'flex' : 'none';
+  var sinDtoRow = document.getElementById('tr_sindto');
+  if (!sinDtoRow && promoRow && promoRow.parentNode) {
+    sinDtoRow = document.createElement('div');
+    sinDtoRow.className = 'tr sub'; sinDtoRow.id = 'tr_sindto'; sinDtoRow.style.display = 'none';
+    var _sl = document.createElement('span'); _sl.className = 'tl'; _sl.textContent = 'Precio sin descuento';
+    var _sv = document.createElement('span'); _sv.className = 'tv'; _sv.id = 't_sindto'; _sv.style.textDecoration = 'line-through'; _sv.style.opacity = '.75';
+    sinDtoRow.appendChild(_sl); sinDtoRow.appendChild(_sv);
+    promoRow.parentNode.insertBefore(sinDtoRow, promoRow);
+  }
+  if (sinDtoRow) {
+    sinDtoRow.style.display = hayDto ? 'flex' : 'none';
+    var _svEl = document.getElementById('t_sindto'); if (_svEl) _svEl.textContent = hayDto ? FM(base + dtoTotal) : '';
+  }
   calcAbono();
   // v109: Actualizar fecha al editar ítems
   updateFechaModificacion();
@@ -6467,7 +6489,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v766';
+var APP_VERSION = 'v767';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -11595,10 +11617,12 @@ function buildCompleteHTML(pageIds) {
     var promoEls = [];
     var pe1 = el.querySelector('#promo-quincenal-banner');
     if (pe1) { promoEls.push({el:pe1, parent:pe1.parentNode, next:pe1.nextSibling}); pe1.parentNode.removeChild(pe1); }
-    if (!isPromoQuincenal()) {
-      var pe2 = el.querySelector('#tr_promo');
-      if (pe2) { promoEls.push({el:pe2, parent:pe2.parentNode, next:pe2.nextSibling}); pe2.parentNode.removeChild(pe2); }
-    }
+    // v767 · la línea del descuento (y la de «Precio sin descuento») se quedan si hay descuento de promo O de líneas; si no hay
+    //  ninguno (las filas están escondidas), se quitan del papel como antes.
+    ['#tr_sindto', '#tr_promo'].forEach(function (sel) {
+      var pe2 = el.querySelector(sel);
+      if (pe2 && pe2.style.display === 'none') { promoEls.push({el:pe2, parent:pe2.parentNode, next:pe2.nextSibling}); pe2.parentNode.removeChild(pe2); }
+    });
 
     // v403 · QUE EL CLIENTE NO PUEDA SACAR CUENTAS.
     // El problema del PDF del 6500: cada línea enseñaba el precio de tarifa y un "Dto. 0",
