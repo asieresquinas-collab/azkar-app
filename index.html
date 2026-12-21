@@ -403,6 +403,7 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
 </div>
 <div style='padding:10px 0 0;display:flex;gap:8px'>
 <button onclick='parteEditAddHora()' style='background:#E85C0D;color:#fff;border:none;padding:7px 14px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer'>+ A&ntilde;adir horas / gr&uacute;a</button>
+<button onclick='abrirParteGrua()' id='btn-parte-grua-horas' style='background:#1B4F8A;color:#fff;border:none;padding:7px 14px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer'>&#9201; Gr&uacute;a: de qu&eacute; hora a qu&eacute; hora (cuenta las horas adicionales)</button>
 </div>
 <div id='pe-pricing' style='margin-top:16px;background:#f8f9fb;border-radius:8px;padding:14px;border:1px solid #e0e4ea'>
 <div style='display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px'><span style='color:#666'>Precio original presupuesto (base)</span><span id='pe-precio-original' style='font-weight:700'>0,00 &euro;</span></div>
@@ -432,6 +433,7 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
 <div id='grua-tramos'></div>
 <button onclick='gruaAddTramo()' style='background:#1B4F8A;color:#fff;border:none;padding:7px 14px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;margin-top:6px'>+ A&ntilde;adir tramo</button>
 <div style='margin-top:12px;background:#eaf3ff;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;font-weight:800;color:#1B4F8A'><span>HORAS TRABAJADAS</span><span id='grua-total-horas'>0 h</span></div>
+<div id='grua-cuenta' style='margin-top:6px;padding:8px 12px;background:#fff3e8;border-radius:8px;font-size:13px;font-weight:700;color:#7a3d05'></div>
 <div style='margin-top:16px'>
 <div style='font-size:11px;font-weight:700;color:#666;margin-bottom:4px'>Firma del ENCARGADO</div>
 <canvas id='grua-sig-encargado' height='110' style='width:100%;border:2px dashed #ccc;border-radius:8px;background:#fafafa;touch-action:none;display:block'></canvas>
@@ -6727,7 +6729,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v772';
+var APP_VERSION = 'v773';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -13298,11 +13300,23 @@ function gruaCalcHoras(){
     var a=_gruaMin(ins[0].value), b=_gruaMin(ins[1].value);
     if(a!=null&&b!=null&&b>a) total+=(b-a);
   });
-  var h=Math.round((total/60)*100)/100; window._gruaHoras=h;
-  var el=document.getElementById('grua-total-horas'); if(el) el.textContent=h+' h';
+  var h=Math.round((total/60)*100)/100; window._gruaHoras=h; window._gruaMinutos=total;
+  var k=gruaCuenta(total);
+  var el=document.getElementById('grua-total-horas'); if(el) el.textContent=k.trabajado;
+  var el2=document.getElementById('grua-cuenta'); if(el2) el2.textContent=k.texto;
   return h;
 }
-function _buildGruaHTML(number,nom,fserv,tramos,horas,firmaEnc,firmaCli){
+// v773 · 21-dic-2026 · SE COBRAN HORAS ENTERAS (Asier: «si trabajo 3 horas y 10 minutos, le cobro 4»). Antes salían 1,17 horas
+// adicionales. Los minutos trabajados pasan a horas enteras hacia arriba y se descuentan las 2 que entran en la tarifa.
+var GRUA_HORAS_INCLUIDAS=2;
+function gruaCuenta(minutos){
+  var min=Math.max(0, Math.round(Number(minutos)||0));
+  var cobradas=Math.ceil(min/60), extra=Math.max(0, cobradas-GRUA_HORAS_INCLUIDAS), hh=Math.floor(min/60), mm=min%60;
+  var trabajado=hh+' h'+(mm?' '+mm+' min':'');
+  return { minutos:min, cobradas:cobradas, extra:extra, trabajado:trabajado,
+    texto: min>0 ? ('Se cobran horas enteras: '+cobradas+'. Entran '+GRUA_HORAS_INCLUIDAS+' en la tarifa: '+(extra===0?'ninguna hora adicional':(extra+(extra===1?' hora adicional':' horas adicionales')))+'.') : 'Mete a qué hora habéis empezado y a qué hora habéis acabado.' };
+}
+function _buildGruaHTML(number,nom,fserv,tramos,horas,firmaEnc,firmaCli,cuenta){
   var filas=tramos.map(function(t){ return '<tr><td style="padding:7px 12px;border-bottom:1px solid #e0e0e0">'+t+'</td></tr>'; }).join('');
   return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#222;padding:24px}'
     +'.h{background:#1B4F8A;color:#fff;padding:16px 20px;border-radius:8px;text-align:center}.h h1{font-size:20px}.h p{font-size:12px;opacity:.85;margin-top:3px}'
@@ -13318,7 +13332,7 @@ function _buildGruaHTML(number,nom,fserv,tramos,horas,firmaEnc,firmaCli){
     +'<div class="d"><span class="l">Nº</span><span>'+(number||'—')+'</span></div>'
     +'<div class="d"><span class="l">Fecha del servicio</span><span>'+(fserv||'—')+'</span></div></div>'
     +'<div class="sec"><div class="bar">Tramos de trabajo (la parada para comer no cuenta)</div><table><tbody>'+(filas||'<tr><td style="padding:7px 12px">—</td></tr>')+'</tbody></table>'
-    +'<div class="tot"><span>HORAS TRABAJADAS</span><span>'+horas+' h</span></div></div>'
+    +'<div class="tot"><span>HORAS TRABAJADAS</span><span>'+(cuenta?cuenta.trabajado:(horas+' h'))+'</span></div>'+(cuenta?'<div style="margin-top:6px;font-size:13px;color:#1B4F8A;font-weight:700;text-align:right">'+cuenta.texto+'</div>':'')+'</div>'
     +'<div class="firmas"><div class="fb"><div class="ft">Encargado Azkar</div><div class="fimg"><img src="'+firmaEnc+'"></div></div>'
     +'<div class="fb"><div class="ft">Cliente</div><div class="fimg"><img src="'+firmaCli+'"></div></div></div>'
     +'<div class="foot">AZKAR MUDANZAS DE BIZKAIA SL · CIF B05308838 · Pol. Martiartu, Arrigorriaga · 946 959 400 · Documento interno de control de horas.</div>'
@@ -13337,7 +13351,7 @@ async function generarParteGruaFirmado(){
     var ins=row.querySelectorAll('input[type=time]');
     if(ins[0].value&&ins[1].value) tramos.push('De '+ins[0].value+' a '+ins[1].value);
   });
-  var html=_buildGruaHTML(number,nom,fserv,tramos,horas,_gruaSig.encargado.dataUrl(),_gruaSig.cliente.dataUrl());
+  var html=_buildGruaHTML(number,nom,fserv,tramos,horas,_gruaSig.encargado.dataUrl(),_gruaSig.cliente.dataUrl(),gruaCuenta(window._gruaMinutos||0));
   closeGruaModal();
   showSyncStatus('Generando parte de grúa firmado y guardando en carpeta '+number+'...');
   try{
@@ -13353,14 +13367,14 @@ async function generarParteGruaFirmado(){
   }catch(e){ console.error('[Parte Grua] Error:',e); showSyncStatus('❌ Error: '+e.message,5000); }
 }
 function _gruaActualizarPresupuesto(horas){
-  var extra=Math.max(0, Math.round((horas-2)*100)/100); // plataforma incluye 2h
+  var extra=gruaCuenta((typeof window._gruaMinutos==='number' && window._gruaMinutos>0) ? window._gruaMinutos : Math.round((Number(horas)||0)*60)).extra;   // v773 · horas enteras hacia arriba, menos las 2 de la tarifa
   var fila=null;
   document.querySelectorAll('#tb .cr').forEach(function(r){ var i=r.querySelector('input[list]'); if(i&&/hora adicional/i.test(i.value)) fila=r; });
   if(fila){
     var ns=fila.querySelectorAll('input[type=number]'); if(ns[0]) ns[0].value=extra;
     if(typeof CA==='function') CA();
     if(typeof saveNow==='function') saveNow();
-    showSyncStatus('🧮 Presupuesto actualizado: '+extra+' h extra (más de las 2 incluidas). Mira el total y el pendiente.',8000);
+    showSyncStatus('🧮 Presupuesto actualizado: '+extra+(extra===1?' hora adicional':' horas adicionales')+' (horas enteras, aparte de las 2 que entran en la tarifa). Mira el total y el pendiente.',8000);
   } else {
     showSyncStatus('ℹ️ Horas extra calculadas: '+extra+' h. Añade la línea "Hora adicional" en el presupuesto para facturarlas.',8000);
   }
