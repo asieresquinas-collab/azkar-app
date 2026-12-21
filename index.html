@@ -860,6 +860,119 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
     </div>
   </div>
 
+  <!-- v770 · CONSULTA PREVIA: ACERA Y CIRCUTRANS (Asier, 21-dic: «un apartado donde ponga circutrans y se pueda hacer, probar y mandar») -->
+  <div class='perm-card' id='cp-card'>
+    <h3>Acera y Circutrans · consulta previa</h3>
+    <p style='font-size:12px;color:#555;margin:0 0 10px'>Para poner la furgoneta, el camión o la grúa <strong>encima de la acera</strong>, en el <strong>Casco Viejo</strong>, en <strong>carga y descarga</strong> o junto a una <strong>parada de autobús o de taxis</strong>. Lo primero es esta consulta con el boceto; cuando digan que sí, se pide el permiso normal de arriba.</p>
+    <div class='perm-row'>
+      <div class='perm-field'>
+        <label>Dónde se pone</label>
+        <select id='cp_zona'>
+          <option value='acera'>Encima de la acera</option>
+          <option value='peatonal'>Zona peatonal</option>
+          <option value='casco_viejo'>Casco Viejo (Circutrans)</option>
+          <option value='carga_descarga'>Carga y descarga (Circutrans)</option>
+          <option value='parada_bus'>Parada de autobús (Circutrans)</option>
+          <option value='parada_taxi'>Parada de taxis (Circutrans)</option>
+        </select>
+      </div>
+      <div class='perm-field'>
+        <label>Qué se pone</label>
+        <select id='cp_veh'>
+          <option value='furgoneta'>Furgoneta</option>
+          <option value='camión'>Camión (Circutrans)</option>
+          <option value='plataforma'>Grúa / plataforma</option>
+          <option value='plataforma y furgoneta'>Grúa y furgoneta</option>
+        </select>
+      </div>
+    </div>
+    <div class='perm-row'>
+      <div class='perm-field' style='flex:2'>
+        <label>Dirección exacta (calle y número)</label>
+        <input type='text' id='cp_direccion' placeholder='Ej: PLAZA NUEVA 4'>
+      </div>
+      <div class='perm-field'>
+        <label>Municipio</label>
+        <select id='cp_muni'>
+          <option value='Bilbao'>Bilbao</option>
+          <option value='Getxo'>Getxo</option>
+          <option value='Vitoria-Gasteiz'>Vitoria</option>
+        </select>
+      </div>
+    </div>
+    <div style='margin:-2px 0 8px'>
+      <button class='perm-btn perm-btn-preview' style='padding:7px 12px;margin-top:0' onclick='cpDesdePresupuesto("recogida")'>📋 La de RECOGIDA</button>
+      <button class='perm-btn' style='background:#1B4F8A;padding:7px 12px;margin-top:0' onclick='cpDesdePresupuesto("entrega")'>📋 La de ENTREGA</button>
+    </div>
+    <div class='perm-row'>
+      <div class='perm-field'>
+        <label>Día del servicio</label>
+        <input type='date' id='cp_fecha'>
+      </div>
+      <div class='perm-field'>
+        <label>Horario que pedimos</label>
+        <input type='text' id='cp_horario' placeholder='Ej: entre las 9:00 y las 13:00'>
+      </div>
+      <div class='perm-field'>
+        <label>Cuánto se tarda</label>
+        <input type='text' id='cp_duracion' placeholder='Ej: 90 minutos'>
+      </div>
+    </div>
+    <div class='perm-row'>
+      <div class='perm-field'>
+        <label>Para qué es (va tal cual en el correo)</label>
+        <textarea id='cp_motivo' rows='2' style='width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:Barlow,sans-serif;box-sizing:border-box' placeholder='Ej: Hay que subir un sofá que no entra por la escalera ni por el ascensor y tiene que ir por la fachada'></textarea>
+      </div>
+    </div>
+    <div style='margin-top:6px;padding:14px;background:#e8f0fe;border-radius:8px;border:1px solid #c5d9f7'>
+      <p style='font-size:12px;color:#1B4F8A;font-weight:700;margin-bottom:4px'>PASO 1: Prepara el correo y el boceto (no manda nada)</p>
+      <button class='perm-btn' style='background:#2376C5' id='cp-btn-preparar' onclick='cpPreparar(false)'>📝 Preparar la consulta</button>
+    </div>
+    <div id='cp-estado' style='display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px;font-weight:700'></div>
+
+    <div id='cp-res' style='display:none;margin-top:12px'>
+      <div id='cp-destino' style='padding:10px 12px;background:#f0e6f6;border-left:4px solid #8e44ad;border-radius:6px;font-size:13px;color:#333'></div>
+      <div id='cp-plazo' style='display:none;margin-top:8px;padding:10px 12px;background:#fdecea;border-left:4px solid #c0392b;border-radius:6px;font-size:12px;color:#922;font-weight:700'></div>
+
+      <p style='font-size:12px;color:#1B4F8A;font-weight:700;margin:14px 0 6px'>EL BOCETO (es lo que se adjunta)</p>
+      <div id='cp-boceto' style='display:flex;gap:8px;flex-wrap:wrap'></div>
+      <div id='cp-boceto-aviso' style='display:none;font-size:12px;color:#c0392b;font-weight:700;margin-top:6px'></div>
+      <button class='perm-btn' style='background:#E85C0D' id='cp-btn-colocar' onclick='cpColocar()'>✋ Colocar el vehículo con el dedo</button>
+      <button class='perm-btn' style='background:#555' id='cp-btn-refrescar' onclick='cpPreparar(true)'>🔄 Ya lo he colocado: actualizar</button>
+
+      <div class='perm-row' style='margin-top:14px'>
+        <div class='perm-field'>
+          <label>Asunto</label>
+          <input type='text' id='cp_asunto'>
+        </div>
+      </div>
+      <div class='perm-row'>
+        <div class='perm-field'>
+          <label>Texto del correo (puedes retocarlo)</label>
+          <textarea id='cp_texto' rows='12' style='width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;line-height:1.45;font-family:Barlow,sans-serif;box-sizing:border-box'></textarea>
+        </div>
+      </div>
+      <div style='padding:10px 12px;background:#f7f9fc;border-radius:6px;font-size:12px;color:#444'>
+        <strong>📎 Qué tiene que llevar:</strong>
+        <ul id='cp-adjuntar' style='margin:6px 0 8px 18px;padding:0'></ul>
+        <label style='font-weight:700;font-size:11px;color:#555;display:block;margin-bottom:4px'>Añadir papeles desde el móvil (la solicitud, la ficha técnica…). El boceto ya va solo.</label>
+        <input type='file' id='cp_files' multiple accept='application/pdf,image/*' onchange='cpFicheros()' style='font-size:12px;max-width:100%'>
+        <div id='cp-files-lista' style='font-size:12px;color:#1a7a3f;margin-top:4px'></div>
+      </div>
+
+      <div style='margin-top:12px;padding:14px;background:#eafaf1;border-radius:8px;border:1px solid #b7e4c7'>
+        <p style='font-size:12px;color:#1a7a3f;font-weight:700;margin-bottom:4px'>PASO 2: Pruébalo. Te llega a ti (info@) tal cual saldría, con sus adjuntos. Al Ayuntamiento no va.</p>
+        <button class='perm-btn' style='background:#1a7a3f' id='cp-btn-prueba' onclick='cpEnviar(true)'>🧪 Mandarme una prueba</button>
+      </div>
+      <div style='margin-top:12px;padding:14px;background:#fef9e7;border-radius:8px;border:1px solid #f9e79f'>
+        <p style='font-size:12px;color:#7d6608;font-weight:700;margin-bottom:4px'>PASO 3: Cuando esté bien, mándalo de verdad</p>
+        <button class='perm-btn perm-btn-send' id='cp-btn-enviar' onclick='cpEnviar(false)'>📧 Enviar al Ayuntamiento</button>
+      </div>
+      <div id='cp-estado2' style='display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px;font-weight:700'></div>
+      <div id='cp-despues' style='margin-top:10px;font-size:12px;color:#555'></div>
+    </div>
+  </div>
+
   <!-- RELLENAR DESDE PRESUPUESTO -->
   <div class='perm-card'>
     <h3>Rellenar desde presupuesto</h3>
@@ -2047,6 +2160,13 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
       <div class='ayuda-step'><div class='step-num'>5</div><div class='step-text'>Cuando el servicio se confirme → <strong>ENVIAR SOLICITUD</strong>. Se genera el documento oficial y se manda a los correos del ayuntamiento.</div></div>
       <div class='ayuda-step'><div class='step-num'>6</div><div class='step-text'>Después de señalizar → Rellenar los vehículos y pulsar <strong>COMUNICAR POLICÍA</strong>.</div></div>
       <div class='ayuda-step'><div class='step-num'>7</div><div class='step-text'>Si el servicio se cancela → <strong>ANULAR PERMISO</strong>.</div></div>
+
+      <p style='font-weight:700;color:#1B4F8A;margin-top:16px'>Acera y Circutrans (consulta previa):</p>
+      <p>Para ponerse <strong>encima de la acera</strong>, en el <strong>Casco Viejo</strong>, en <strong>carga y descarga</strong> o junto a una <strong>parada de autobús o de taxis</strong> no vale el permiso normal: primero se manda una consulta con el boceto. Está en la pestaña Permisos, en «Acera y Circutrans · consulta previa».</p>
+      <div class='ayuda-step'><div class='step-num'>1</div><div class='step-text'>Rellena dónde se pone, qué se pone, la dirección, el día y para qué es, y pulsa <strong>Preparar la consulta</strong>. No manda nada: te enseña a quién va, el correo y el boceto (el plano desde arriba y la foto de la calle con el vehículo).</div></div>
+      <div class='ayuda-step'><div class='step-num'>2</div><div class='step-text'>Si el vehículo no está donde debe, <strong>Colocar el vehículo con el dedo</strong>, guarda allí y vuelve a <strong>actualizar</strong>.</div></div>
+      <div class='ayuda-step'><div class='step-num'>3</div><div class='step-text'><strong>Mandarme una prueba</strong>: te llega a info@ tal cual saldría. Al Ayuntamiento no va.</div></div>
+      <div class='ayuda-step'><div class='step-num'>4</div><div class='step-text'><strong>Enviar al Ayuntamiento</strong>: pregunta antes y sale de verdad. Casco Viejo, carga y descarga, paradas y camión grande van a circutrans; la acera, a Espacio Público.</div></div>
 
       <p style='font-weight:700;color:#1B4F8A;margin-top:16px'>Plazos de Bilbao:</p>
       <table class='ayuda-table'>
@@ -6563,7 +6683,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v769';
+var APP_VERSION = 'v770';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -16640,6 +16760,135 @@ window._pintarDistanciaYKm = pintarDistanciaYKm;
     }).catch(function () {
       cuerpo.innerHTML = '<div style="padding:30px;text-align:center;color:#333">No he podido enseñarlo aquí. Pulsa <b>Guardar / compartir</b> y ábrelo con Word o Docs.</div>';
     });
+  };
+
+  // ── v770 · CONSULTA PREVIA: ACERA Y CIRCUTRANS ─────────────────────────────────────────────────────────────
+  //  Asier, 21-dic: «pon un apartado también en Permisos donde ponga circutrans y se pueda hacer, probar y darle a un botón y
+  //  mandar en caso necesario». Tres pasos: preparar (no manda nada), probar (solo a info@) y enviar (pregunta antes).
+  //  A quién va lo decide el servidor por la zona y el municipio; la pantalla solo lo enseña.
+  var cpUltimo = null, cpAdjuntos = [];
+  function cpEl(id) { return document.getElementById(id); }
+  function cpEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function cpEstado(txt, tipo) {
+    ['cp-estado', 'cp-estado2'].forEach(function (id) {   // arriba y junto a los botones de enviar
+      var e = cpEl(id); if (!e) return;
+      if (!txt) { e.style.display = 'none'; return; }
+      e.style.display = 'block'; e.textContent = txt;
+      e.style.background = tipo === 'ok' ? '#eafaf1' : tipo === 'mal' ? '#fdecea' : '#eef3fb';
+      e.style.color = tipo === 'ok' ? '#1a7a3f' : tipo === 'mal' ? '#c0392b' : '#1B4F8A';
+    });
+  }
+  function cpDatos() {
+    return {
+      direccion: (cpEl('cp_direccion').value || '').trim(), municipio: cpEl('cp_muni').value, zona: cpEl('cp_zona').value, que_se_pone: cpEl('cp_veh').value,
+      fecha: cpEl('cp_fecha').value, horario: (cpEl('cp_horario').value || '').trim(), duracion: (cpEl('cp_duracion').value || '').trim(), motivo: (cpEl('cp_motivo').value || '').trim()
+    };
+  }
+  function cpFalta(d) {
+    if (!d.direccion) return 'Pon la dirección exacta (calle y número).';
+    if (!d.fecha) return 'Pon el día del servicio.';
+    if (!d.motivo) return 'Escribe para qué es: qué se sube o se baja y por qué no va por la escalera o el ascensor.';
+    return '';
+  }
+  function cpPedir(ruta, cuerpo) {
+    return fetch(PERM_RAILWAY + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': PERM_GET_KEY() }, body: JSON.stringify(cuerpo) })
+      .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, error: 'El servidor ha contestado ' + r.status + ' sin explicación.' }; }); });
+  }
+  window.cpDesdePresupuesto = function (tipo) {
+    var k = tipo === 'entrega' ? 'ent' : 'rec';
+    var dir = (typeof datoDeLaFicha === 'function') ? datoDeLaFicha(k) : (((document.getElementById('f_' + k) || {}).value) || '');
+    if (!dir) { alert('No hay dirección de ' + (tipo === 'entrega' ? 'entrega' : 'recogida') + ' en el presupuesto abierto.'); return; }
+    cpEl('cp_direccion').value = String(dir).toUpperCase();
+    var m = cpEl('cp_muni'), low = String(dir).toLowerCase();
+    if (/getxo|algorta|las arenas|areeta|neguri/.test(low)) m.value = 'Getxo'; else if (/vitoria|gasteiz/.test(low)) m.value = 'Vitoria-Gasteiz'; else m.value = 'Bilbao';
+    var f = (typeof datoDeLaFicha === 'function') ? datoDeLaFicha('fserv') : (((document.getElementById('f_fserv') || {}).value) || '');
+    if (f && /^\d{4}-\d{2}-\d{2}$/.test(f)) cpEl('cp_fecha').value = f;
+  };
+  function cpPintar(j, conservaTexto) {
+    cpUltimo = j;
+    cpEl('cp-res').style.display = 'block';
+    cpEl('cp-destino').innerHTML = '📨 Va a <strong>' + cpEsc(j.a_quien) + '</strong><br><span style="font-size:14px;font-weight:700;color:#8e44ad">' + cpEsc(j.para) + '</span>' + (j.telefono ? '<br><span style="font-size:11px;color:#666">Teléfono: ' + cpEsc(j.telefono) + '</span>' : '')
+      + '<br><span style="font-size:11px;color:#666">Sale de info@ y las respuestas llegan a ' + cpEsc(j.responder_a || 'admin@azkarmudanzas.com') + '.</span>';
+    var pz = cpEl('cp-plazo'); if (j.aviso_plazo) { pz.style.display = 'block'; pz.textContent = j.aviso_plazo; } else pz.style.display = 'none';
+    if (!conservaTexto) { cpEl('cp_asunto').value = j.asunto || ''; cpEl('cp_texto').value = j.texto || ''; }
+    cpEl('cp-adjuntar').innerHTML = (j.adjuntar || []).map(function (x) { return '<li style="margin-bottom:3px">' + cpEsc(x) + '</li>'; }).join('');
+    cpEl('cp-despues').innerHTML = (j.despues && j.despues.length) ? '<strong>➡️ Después:</strong><ul style="margin:4px 0 0 18px;padding:0">' + j.despues.map(function (x) { return '<li style="margin-bottom:3px">' + cpEsc(x) + '</li>'; }).join('') + '</ul>' : '';
+    var b = j.boceto || {}, caja = cpEl('cp-boceto'), av = cpEl('cp-boceto-aviso');
+    caja.innerHTML = (b.fotos || []).map(function (f) {
+      return '<div style="flex:1;min-width:150px;max-width:420px"><div style="font-size:11px;color:#666;margin-bottom:3px">' + cpEsc(f.nombre) + '</div>'
+        + '<a href="' + cpEsc(f.url) + '" target="_blank" rel="noopener"><img src="' + cpEsc(f.url) + '" alt="' + cpEsc(f.nombre) + '" style="width:100%;border-radius:6px;border:1px solid #ccc;background:#eee;min-height:90px;display:block"></a></div>';
+    }).join('');
+    if (b.aviso) { av.style.display = 'block'; av.textContent = '⚠️ ' + b.aviso; } else if (b.fotos && b.fotos.length && !b.con_calle) { av.style.display = 'block'; av.textContent = 'De esa calle no hay foto a pie de calle: va solo el plano desde arriba.'; } else av.style.display = 'none';
+    cpEl('cp-btn-colocar').style.display = b.enlace ? '' : 'none';
+    cpEl('cp-btn-refrescar').style.display = b.enlace ? '' : 'none';
+  }
+  window.cpPreparar = function (soloBoceto) {
+    var d = cpDatos(), falta = cpFalta(d);
+    if (falta) { cpEstado(falta, 'mal'); return; }
+    var btn = cpEl(soloBoceto ? 'cp-btn-refrescar' : 'cp-btn-preparar'), antesTxt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Preparando…';
+    cpEstado(soloBoceto ? 'Rehaciendo el boceto con el sitio que has guardado…' : 'Preparando el correo y el boceto (tarda unos segundos)…', 'info');
+    if (soloBoceto) d.conservar_boceto = true;
+    cpPedir('/api/permisos/consulta-previa/preparar', d).then(function (j) {
+      btn.disabled = false; btn.textContent = antesTxt;
+      if (!j || !j.ok) { cpEstado((j && j.error) || 'No he podido prepararlo.', 'mal'); return; }
+      cpPintar(j, !!soloBoceto);
+      cpEstado(soloBoceto ? 'Boceto actualizado. No se ha enviado nada.' : 'Preparado. No se ha enviado nada: míralo, pruébalo y, si está bien, envíalo.', 'ok');
+    }).catch(function (e) { btn.disabled = false; btn.textContent = antesTxt; cpEstado('No he podido hablar con el servidor: ' + ((e && e.message) || e), 'mal'); });
+  };
+  window.cpColocar = function () {
+    var u = cpUltimo && cpUltimo.boceto && cpUltimo.boceto.enlace;
+    if (!u) { cpEstado('Primero prepara la consulta.', 'mal'); return; }
+    window.open(u, '_blank');
+    cpEstado('Se abre la página para colocarlo. Cuando pulses «Guardar así» allí, vuelve aquí y pulsa «Ya lo he colocado: actualizar».', 'info');
+  };
+  window.cpFicheros = function () {
+    var inp = cpEl('cp_files'), fs = Array.prototype.slice.call((inp && inp.files) || [], 0, 8), lista = cpEl('cp-files-lista');
+    cpAdjuntos = [];
+    if (!fs.length) { lista.textContent = ''; return; }
+    var total = 0, hechos = 0;
+    fs.forEach(function (f) { total += f.size; });
+    if (total > 16 * 1024 * 1024) { lista.style.color = '#c0392b'; lista.textContent = 'Pesan ' + Math.round(total / 1048576) + ' MB y el correo no admite tanto: elige menos o más pequeños.'; inp.value = ''; return; }
+    lista.style.color = '#1a7a3f'; lista.textContent = 'Leyendo…';
+    fs.forEach(function (f, i) {
+      var r = new FileReader();
+      r.onload = function () { cpAdjuntos[i] = { nombre: f.name, base64: String(r.result || '').replace(/^data:[^,]*,/, '') }; hechos++; if (hechos === fs.length) lista.textContent = '✅ ' + fs.map(function (x) { return x.name; }).join(' · '); };
+      r.onerror = function () { hechos++; lista.style.color = '#c0392b'; lista.textContent = 'No he podido leer «' + f.name + '».'; };
+      r.readAsDataURL(f);
+    });
+  };
+  window.cpEnviar = function (prueba) {
+    if (!cpUltimo) { cpEstado('Primero prepara la consulta.', 'mal'); return; }
+    var d = cpDatos(), falta = cpFalta(d);
+    if (falta) { cpEstado(falta, 'mal'); return; }
+    d.asunto = (cpEl('cp_asunto').value || '').trim(); d.texto = cpEl('cp_texto').value || '';
+    d.adjuntos = cpAdjuntos.filter(function (x) { return x && x.base64; });
+    var sinBoceto = !(cpUltimo.boceto && cpUltimo.boceto.fotos && cpUltimo.boceto.fotos.length);
+    if (prueba) d.prueba = true;
+    else {
+      var pregunta = '¿Enviar la consulta previa AL AYUNTAMIENTO?\n\nVa a: ' + cpUltimo.para + '\n(' + cpUltimo.a_quien + ')\n\nDirección: ' + d.direccion + ', ' + d.municipio + '\nDía: ' + d.fecha
+        + '\nAdjuntos: ' + (sinBoceto ? 'SIN boceto' : 'el boceto') + (d.adjuntos.length ? ' + ' + d.adjuntos.length + ' papel(es)' : '') + '\n\nEsto sí sale de verdad.';
+      if (!confirm(pregunta)) return;
+      d.confirmado = true;
+    }
+    if (sinBoceto) {
+      if (!confirm('No hay boceto: sin él no suelen estudiarlo. ¿Mandarlo igualmente SIN boceto?')) return;
+      d.sin_boceto = true;
+    }
+    var btn = cpEl(prueba ? 'cp-btn-prueba' : 'cp-btn-enviar'), antesTxt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    cpEstado(prueba ? 'Mandándote la prueba…' : 'Enviando al Ayuntamiento…', 'info');
+    cpPedir('/api/permisos/consulta-previa/enviar', d).then(function (j) {
+      btn.disabled = false; btn.textContent = antesTxt;
+      if (!j || !j.ok) {
+        if (!prueba) { try { enviosRegistrar('consulta-previa', [], d.direccion, d.fecha, 'ERROR', (j && j.error) || 'Error desconocido', ''); } catch (e) {} }
+        cpEstado((j && j.error) || 'No se ha enviado.', 'mal'); return;
+      }
+      if (prueba) { cpEstado('🧪 Prueba enviada a ' + j.destinatarios.join(', ') + ' con ' + j.adjuntos.length + ' adjunto(s). Al Ayuntamiento NO ha ido nada. ' + (j.aviso || ''), 'ok'); return; }
+      try { enviosRegistrar('consulta-previa', j.destinatarios, d.direccion, d.fecha, 'OK', '', j.emailId || ''); } catch (e) {}
+      cpEstado('✅ Enviado a ' + j.destinatarios.join(', ') + ' con ' + j.adjuntos.length + ' adjunto(s).' + (j.enviados ? ' Copia en «' + j.enviados + '» de info@.' : '') + ' Las respuestas llegan a ' + (j.responder_a || 'admin@') + '. ' + (j.aviso || ''), 'ok');
+      alert('Consulta previa enviada a:\n' + j.destinatarios.join('\n'));
+    }).catch(function (e) { btn.disabled = false; btn.textContent = antesTxt; cpEstado('No he podido hablar con el servidor: ' + ((e && e.message) || e) + '. No lo des por enviado: míralo en el registro de envíos.', 'mal'); });
   };
 
   window.permVistaPrevia = function(tipoDoc) {
