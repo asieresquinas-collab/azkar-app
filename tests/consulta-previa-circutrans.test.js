@@ -14,7 +14,7 @@ let bien = 0, mal = 0; const c = (n, x, d) => { if (x) { bien++; console.log('  
 const i0 = h.indexOf('  // ── v770 · CONSULTA PREVIA'), i1 = h.indexOf('  window.permVistaPrevia = function(tipoDoc) {');
 if (i0 < 0 || i1 < i0) { console.log('❌ no encuentro el código del apartado'); process.exit(1); }
 const fuente = h.slice(i0, i1);
-const k0 = h.indexOf("<div class='perm-card' id='cp-card'>"), k1 = h.indexOf('<!-- RELLENAR DESDE PRESUPUESTO -->');
+const k0 = h.indexOf("<div class='perm-card' id='cp-card'"), k1 = h.indexOf('<!-- RELLENAR DESDE PRESUPUESTO -->');
 const tarjeta = h.slice(k0, k1);
 
 console.log('\n══ A · LA TARJETA ══');
@@ -23,6 +23,8 @@ c('A2 · deja elegir Casco Viejo, carga y descarga, parada de autobús y parada 
 c('A3 · tiene los tres pasos: preparar, mandarme una prueba y enviar al Ayuntamiento', /onclick='cpPreparar\(false\)'/.test(tarjeta) && /onclick='cpEnviar\(true\)'>🧪 Mandarme una prueba/.test(tarjeta) && /onclick='cpEnviar\(false\)'>📧 Enviar al Ayuntamiento/.test(tarjeta));
 c('A4 · dice que la prueba no va al Ayuntamiento', /Al Ayuntamiento no va\./.test(tarjeta));
 c('A5 · deja colocar el vehículo y añadir papeles desde el móvil', /onclick='cpColocar\(\)'/.test(tarjeta) && /id='cp_files' multiple/.test(tarjeta));
+
+c('A6 · 🛑 arriba del todo de Permisos hay un botón que lleva al apartado (v771: «¿pero dónde está? no lo veo»)', (() => { const b = h.indexOf("onclick='cpIr()'"), f = h.indexOf("id='perm-form-card'"); return b > 0 && b < f && /Acera y Circutrans · consulta previa ⬇/.test(h.slice(b, b + 120)) && /window\.cpIr = function/.test(fuente) && /scrollIntoView/.test(fuente); })());
 
 // la pantalla de mentira
 function pantalla() {

@@ -754,6 +754,11 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
     <p>Gestión de permisos de reserva de estacionamiento para mudanzas</p>
   </div>
 
+  <!-- v771 · el apartado de la acera y circutrans queda debajo de todo el formulario: un botón arriba que lleva a él -->
+  <div style='margin:0 0 16px'>
+    <button class='perm-btn' id='cp-atajo' style='background:#E85C0D;font-size:15px;padding:14px 18px;margin:0;width:100%' onclick='cpIr()'>🚧 Acera y Circutrans · consulta previa ⬇</button>
+  </div>
+
   <!-- FORMULARIO NUEVO PERMISO -->
   <div class='perm-card' id='perm-form-card'>
     <h3>Nuevo permiso</h3>
@@ -861,7 +866,7 @@ body.print-parte #page-dossier,body.print-parte #page-presupuesto,body.print-par
   </div>
 
   <!-- v770 · CONSULTA PREVIA: ACERA Y CIRCUTRANS (Asier, 21-dic: «un apartado donde ponga circutrans y se pueda hacer, probar y mandar») -->
-  <div class='perm-card' id='cp-card'>
+  <div class='perm-card' id='cp-card' style='scroll-margin-top:190px'>
     <h3>Acera y Circutrans · consulta previa</h3>
     <p style='font-size:12px;color:#555;margin:0 0 10px'>Para poner la furgoneta, el camión o la grúa <strong>encima de la acera</strong>, en el <strong>Casco Viejo</strong>, en <strong>carga y descarga</strong> o junto a una <strong>parada de autobús o de taxis</strong>. Lo primero es esta consulta con el boceto; cuando digan que sí, se pide el permiso normal de arriba.</p>
     <div class='perm-row'>
@@ -6683,7 +6688,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v770';
+var APP_VERSION = 'v771';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -16794,6 +16799,10 @@ window._pintarDistanciaYKm = pintarDistanciaYKm;
     return fetch(PERM_RAILWAY + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': PERM_GET_KEY() }, body: JSON.stringify(cuerpo) })
       .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: false, error: 'El servidor ha contestado ' + r.status + ' sin explicación.' }; }); });
   }
+  window.cpIr = function () {   // v771 · baja hasta el apartado (la cabecera de la app queda fija arriba: de ahí el margen de la tarjeta)
+    var c = cpEl('cp-card'); if (!c) return;
+    try { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { c.scrollIntoView(true); } catch (e2) {} }
+  };
   window.cpDesdePresupuesto = function (tipo) {
     var k = tipo === 'entrega' ? 'ent' : 'rec';
     var dir = (typeof datoDeLaFicha === 'function') ? datoDeLaFicha(k) : (((document.getElementById('f_' + k) || {}).value) || '');
