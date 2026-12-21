@@ -3523,6 +3523,45 @@ function CT(){
 // v109: Auto-actualizar fecha del presupuesto al editar
 window._presupuestoLoading = false; // flag para evitar actualizar fecha al cargar
 window._currentPresupuestoRef = null; // v128: ref del presupuesto abierto en pantalla
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  v772 · 21-dic-2026 · TECLEAR EN LA REFERENCIA DE UNA FICHA ABIERTA NO CREA OTRA FICHA.
+//  Asier no podía facturar la 7010-B: la señal y la firma se le guardaban en otra ficha, «7010-B-» (con un guion de más), y
+//  en la nube había además «7010-B-71» y «7010-B-7150». Causa: el guardado automático usaba como nombre de la ficha lo que
+//  hubiera escrito en la casilla de la referencia EN ESE MOMENTO. Con la 7010-B abierta, cada pulsación en esa casilla
+//  («-», «-71», «-7150»…) guardaba una copia entera con ese nombre.
+//  Ahora, si hay una ficha abierta y alguien teclea en su referencia, se sigue guardando la ficha abierta con su nombre de
+//  siempre y, al salir de la casilla, la referencia vuelve a ser la suya. Para otro presupuesto del mismo cliente está
+//  «Duplicar presupuesto». Una ficha NUEVA (sin abrir ninguna) se sigue numerando como antes.
+//  Solo cuenta lo tecleado por una persona en ESA ficha: abrir otra, sincronizar o lo que escriba el programa no pasa por aquí.
+// ══════════════════════════════════════════════════════════════════════════════
+window._refTocadaAMano = null;   // la ficha abierta en la que alguien ha tecleado la referencia
+function refParaGuardar(tecleado) {
+  var abierta = String(window._currentPresupuestoRef || '');
+  var t = String(tecleado == null ? '' : tecleado);
+  if (abierta && t !== abierta && window._refTocadaAMano === abierta) return abierta;
+  return t;
+}
+function refAlTeclear(ev) {
+  if (ev && ev.isTrusted === false) return;                 // lo que escribe el programa no cuenta
+  if (window._presupuestoLoading) return;
+  var abierta = window._currentPresupuestoRef;
+  if (abierta) window._refTocadaAMano = String(abierta);
+}
+function refAlSalir() {
+  try {
+    var inp = document.getElementById('f_ref');
+    var abierta = String(window._currentPresupuestoRef || '');
+    if (!inp || !abierta || window._refTocadaAMano !== abierta) return;
+    window._refTocadaAMano = null;
+    if (String(inp.value) === abierta) return;
+    var escrito = String(inp.value || '');
+    inp.value = abierta;
+    try { if (typeof SY === 'function') SY(); } catch (e) {}
+    try { if (window._dupPintaEtiqueta) window._dupPintaEtiqueta(); } catch (e) {}
+    try { if (typeof showSyncStatus === 'function') showSyncStatus('🔒 Esta ficha sigue siendo la ' + abierta + (escrito ? ' (no «' + escrito.slice(0, 20) + '»)' : '') + '. La referencia no se cambia escribiendo: para otro presupuesto del mismo cliente usa «Duplicar presupuesto».', 9000); } catch (e) {}
+  } catch (e) {}
+}
 window._lastSavedTimestamp = 0; // v128: timestamp de nuestro último guardado/carga (para detectar cambios remotos)
 window._initialLoadDone = false; // v130: bloquear auto-save hasta que se cargue el último presupuesto de Firebase
 
@@ -6688,7 +6727,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v771';
+var APP_VERSION = 'v772';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -12674,7 +12713,10 @@ window.addEventListener('DOMContentLoaded', function() {
     const ref = document.getElementById('f_ref');
     if (ref && ref.value) {
       const data = collectFormData();
-      data.id = ref.value;
+      // v772 · con una ficha abierta, lo tecleado en la casilla de la referencia NO es otra ficha: se guarda la abierta
+      const _idGuardar = refParaGuardar(ref.value);
+      if (_idGuardar !== ref.value) data.f_ref = _idGuardar;
+      data.id = _idGuardar;
       data.timestamp = Date.now();
       // v566 · la ficha recién abierta lleva quién y cuándo, para que nadie la tome por libre
       if (window._fichaRecienAbierta) {
@@ -12693,7 +12735,7 @@ window.addEventListener('DOMContentLoaded', function() {
       // v124: Solo guardar la referencia del último cliente en localStorage (NO los datos)
       // Los datos van a IndexedDB + Firebase (fuente de verdad)
       try {
-        localStorage.setItem('azkar_backup_ref', ref.value);
+        localStorage.setItem('azkar_backup_ref', _idGuardar);
       } catch(e) {}
       // Guardar en IndexedDB (local) + Firebase (nube) via savePresupuestoFull
       savePresupuestoFull(data).catch(() => {
@@ -12712,6 +12754,15 @@ window.addEventListener('DOMContentLoaded', function() {
   // «typeof saveNow === 'function'» (false) o «saveNow()» (ReferenceError, tragado por un
   // catch). O sea: NO guardaban. Ahora es window.saveNow y todos la encuentran.
   window.saveNow = saveNow;
+  // v772 · la casilla de la referencia: se apunta cuándo la toca una persona y, al salir, vuelve a la de la ficha abierta
+  try {
+    var _inpRef772 = document.getElementById('f_ref');
+    if (_inpRef772) {
+      _inpRef772.addEventListener('input', refAlTeclear);
+      _inpRef772.addEventListener('blur', refAlSalir);
+      _inpRef772.addEventListener('change', refAlSalir);
+    }
+  } catch (e772) {}
 
   window.addEventListener('beforeunload', () => {
     clearTimeout(_saveTimeout);
