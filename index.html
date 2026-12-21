@@ -6741,7 +6741,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v774';
+var APP_VERSION = 'v775';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -21095,6 +21095,15 @@ async function doResetWithCode() {
         //    no, el clon saldría pintado como "documento oficial" — que es
         //    justo el lío que no puede pasar.
         // ══════════════════════════════════════════════════════════════════
+        // v775 · 21-dic-2026 · el Excel contestado del listado de la asesoría (backend 2.7.1691): botón para bajarlo
+        if (data.datos && data.datos.xlsx_base64) {
+          try {
+            var _xlBlob = new Blob([Uint8Array.from(atob(data.datos.xlsx_base64), function(c) { return c.charCodeAt(0); })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            var _xlName = String(data.datos.xlsx_filename || 'listado_contestado.xlsx').replace(/[<>"&]/g, '_');
+            addMsg('bot', '<div style="background:#f0f7ff;border:1px solid #2376C5;border-radius:8px;padding:12px;margin-top:8px;">' +
+              '<a href="' + URL.createObjectURL(_xlBlob) + '" download="' + _xlName + '" style="display:inline-block;background:#1B4F8A;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:13px;">📊 Descargar el Excel contestado</a></div>');
+          } catch (eXl) { console.warn('[Listado] no se pudo preparar el Excel:', eXl); }
+        }
         if (data.datos && data.datos.documento === 'clon_factura') {
           try {
             var cf = data.datos.borrador || {};
