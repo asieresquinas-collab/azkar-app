@@ -3342,6 +3342,17 @@ function _asegurarDtoMedida() {
     btn.parentNode.insertBefore(caja, btn.nextSibling);
   } catch (e) {}
 }
+// v774 · 21-dic-2026 · Asier abrió la ficha de Decathlon después de ponerle un 10 % a otra y vio «10 %» en la casilla y
+// «✓ 10 % puesto en 32 líneas»: «¿cada vez que abra un cliente el descuento le va a modificar el precio?». No tocaba nada
+// (solo se aplica al pulsar «Aplicar a todo»), pero la casilla y el aviso se quedaban con lo de la ficha anterior. Al abrir
+// otra ficha o dejarla en blanco, se vacían los dos. 🛑 Aquí no se toca ninguna línea ni se guarda nada.
+function _limpiarDtoMedida() {
+  try {
+    var inp = document.getElementById('dto-medida-pct'), msg = document.getElementById('dto-medida-msg');
+    if (inp) inp.value = '';
+    if (msg) msg.textContent = '';
+  } catch (e) {}
+}
 function descuentoAMedida() {
   var inp = document.getElementById('dto-medida-pct'), msg = document.getElementById('dto-medida-msg');
   var di = function (t) { if (msg) msg.textContent = t; };
@@ -3882,6 +3893,7 @@ function _comercialActual(){
 // ═════════════════════════════════════════════════════════════════════════════
 
 function dejarLaFichaEnBlanco(){
+  _limpiarDtoMedida();   // v774
   window._fichaRecienAbierta = false;   // v566
   window._currentBorrador = false; window._tocadoPorPersona = false;   // v565: sin cartel de borrador
   window._promoCajasFirmada = false;   // v741 · la cuenta firmada es de cada ficha
@@ -6729,7 +6741,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v773';
+var APP_VERSION = 'v774';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -10439,6 +10451,7 @@ setTimeout(function() {
 }, 10000);
 
 async function loadPresupuesto(id) {
+  _limpiarDtoMedida();   // v774 · lo del descuento a medida es de la ficha anterior
   // v123e: Cancelar cualquier auto-save pendiente antes de cargar otro cliente
   // v567: de verdad — antes «typeof _saveTimeout» era siempre undefined (es un «let» del
   // DOMContentLoaded) y el guardado de 1 s del cliente anterior podía caer sobre el nuevo.
