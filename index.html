@@ -3353,6 +3353,129 @@ function _limpiarDtoMedida() {
     if (msg) msg.textContent = '';
   } catch (e) {}
 }
+// ══════════════════════════════════════════════════════════════════════════
+//  v776 · ¿ENCAJA CON OTRO CLIENTE? (Asier, 22-dic-2026): «algo como el mapa de los autónomos, pero en nuestro trabajo de
+//  Bilbao… cuando meta todos sus datos le podré decir: el precio es este, pero justo tal día encaja y te lo dejo en este».
+//  Debajo del «Descuento a tu medida». Cuando la ficha tiene direcciones y precio, se mira sola y sale UNA línea; al tocarla,
+//  el mapa, las horas, los kilómetros y hasta dónde se puede bajar. La cuenta la hace el servidor (/api/encaje).
+//  Las horas que escriba Asier mandan sobre las de la app. 🛑 Aquí no se cambia ningún precio ni se escribe a nadie:
+//  el botón solo deja puesto el porcentaje en la casilla, y se aplica con «Aplicar a todo» como siempre.
+// ══════════════════════════════════════════════════════════════════════════
+var _enc = { firma: '', desde: 0, hecha: '', pide: 0, datos: null, abierto: false, cual: 0, mapa: null };
+function _encEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function _encVal(id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
+function _encFirma() {
+  var tb = document.getElementById('t_b'), base = tb ? _leerEuros(tb.textContent) : null;
+  if (!window._currentPresupuestoRef || !_encVal('f_rec') || !_encVal('f_ent') || !(base > 0)) return '';
+  return [window._currentPresupuestoRef, _encVal('f_rec'), _encVal('f_ent'), _encVal('f_fserv'), _encVal('num-operarios'), base].join('|');
+}
+function _encCaja() {
+  var c = document.getElementById('encaje-caja'); if (c) return c;
+  var antes = document.getElementById('dto-medida'); if (!antes || !antes.parentNode) return null;
+  c = document.createElement('div'); c.id = 'encaje-caja'; c.className = 'no-pdf';
+  c.setAttribute('style', 'margin:8px 26px 0;background:#EFF7F1;border:1px solid #b9d8c3;border-radius:8px;padding:10px 14px;font-family:Barlow Condensed,sans-serif;color:#14452a;font-size:16px;line-height:1.35');
+  antes.parentNode.insertBefore(c, antes.nextSibling); _encPintar(''); return c;
+}
+var _encBtn = 'border:none;border-radius:6px;padding:11px 14px;font-weight:800;font-size:15px;cursor:pointer;min-height:44px;font-family:inherit;';
+function _encPintar(aviso) {
+  var c = document.getElementById('encaje-caja'); if (!c) return;
+  if (_enc.mapa) { try { _enc.mapa.remove(); } catch (e) {} _enc.mapa = null; }
+  var d = _enc.datos, l = (d && d.encajes) || [], h = '<div style="font-weight:800;font-size:15px;letter-spacing:.5px">¿ENCAJA CON OTRO CLIENTE?</div>';
+  var mirar = '<button type="button" onclick="mirarEncaje(true)" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">' + (d ? 'Volver a mirar' : 'Mirar') + '</button>';
+  if (aviso) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(aviso) + '</div>' + (/^Mirando/.test(aviso) ? '' : mirar); return; }
+  if (!d) { c.innerHTML = h + mirar; return; }
+  if (d.motivo) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(d.motivo) + '</div>' + (d.cerrada || d.lejos ? '' : mirar); return; }
+  var misHoras = '<div style="margin-top:10px">Este trabajo son <input type="text" inputmode="decimal" id="enc-h-mia" value="' + _encH(d.ficha.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas'
+    + (d.ficha.horas_de === 'tuyas' ? ' (las pusiste tú)' : ' (aproximado, corrígelo si no es)') + ' <button type="button" onclick="encajeHoras(\'enc-h-mia\',null)" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button></div>';
+  if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px">Ahora mismo no encaja con nadie en ocho horas. El precio se queda como está.</div>' + misHoras + mirar; return; }
+  if (_enc.cual >= l.length) _enc.cual = 0;
+  var e = l[_enc.cual], nombres = function (x) { return x.otros.map(function (o) { return o.nombre + ' (' + o.ref + ')'; }).join(' y '); };
+  h += '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc((l[0].cabe === 'si' ? 'Sí, ' : 'Justo, ') + (l[0].dia ? 'el ' + l[0].dia_texto : 'sin día puesto') + ', con ' + nombres(l[0])) + '</div>';
+  if (!_enc.abierto) { c.innerHTML = h + '<button type="button" onclick="encajeAbrir()" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">Ver el mapa y el precio</button>'; return; }
+  if (l.length > 1) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + l.map(function (x, i) { return '<button type="button" onclick="encajeElegir(' + i + ')" style="' + _encBtn + (i === _enc.cual ? 'background:#14452a;color:#fff' : 'background:#fff;color:#14452a;border:1px solid #8fb89d') + '">' + _encEsc(x.otros[0].nombre.split(' ')[0] + (x.dia ? ' · ' + x.dia.slice(8) + '/' + x.dia.slice(5, 7) : '')) + '</button>'; }).join('') + '</div>';
+  h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>';
+  h += '<div style="margin-top:8px"><b>' + _encEsc((e.dia ? e.dia_texto.charAt(0).toUpperCase() + e.dia_texto.slice(1) : 'Sin día puesto') + ', con ' + nombres(e)) + '</b>, ' + (e.clase === 'cerrado' ? 'que ya está cerrado.' : 'que está sin cerrar.') + '</div>';
+  h += '<div>Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.</div>';
+  h += '<div style="margin-top:8px;font-weight:700">' + _encEsc(e.consejo) + '</div>';
+  if (e.frase) h += '<div style="margin-top:8px;background:#fff;border-left:4px solid #14452a;border-radius:4px;padding:9px 11px"><span id="enc-frase">' + _encEsc(e.frase) + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" onclick="encajeCopiar(this)" style="' + _encBtn + 'background:#14452a;color:#fff">Copiar para el cliente</button>'
+    + (e.precio.baja ? '<button type="button" onclick="encajePorcentaje(' + Number(e.precio.baja) + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Preparar el ' + Number(e.precio.baja) + ' %</button>' : '') + '</div>';
+  if (e.avisos.length) h += '<ul style="margin:10px 0 0;padding-left:20px">' + e.avisos.map(function (a) { return '<li>' + _encEsc(a) + '</li>'; }).join('') + '</ul>';
+  h += misHoras;
+  h += e.otros.map(function (o, i) { return '<div style="margin-top:8px">' + _encEsc(o.nombre) + ' son <input type="text" inputmode="decimal" id="enc-h-' + i + '" value="' + _encH(o.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas <button type="button" onclick="encajeHoras(\'enc-h-' + i + '\',' + i + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button>'
+    + (e.clase === 'abierto' ? ' <button type="button" onclick="encajeFuera(' + i + ')" style="' + _encBtn + 'background:#fff;color:#8a2f1d;border:1px solid #d9a79c">Este ya no quiere</button>' : '') + '</div>'; }).join('');
+  if (d.aviso_agenda) h += '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>';
+  c.innerHTML = h + mirar; _encMapa(d, e);
+}
+function _encH(min) { return String(Math.round(min / 30) / 2).replace('.', ','); }
+function encajeAbrir() { _enc.abierto = true; _encPintar(''); }
+function encajeElegir(i) { _enc.cual = i; _encPintar(''); }
+function encajePorcentaje(p) {
+  var i = document.getElementById('dto-medida-pct'), m = document.getElementById('dto-medida-msg'); if (!i) return;
+  i.value = p; if (m) m.textContent = 'Preparado el ' + p + ' %. Pulsa «Aplicar a todo» si lo quieres poner.';
+  try { document.getElementById('dto-medida').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+}
+function encajeCopiar(b) {
+  var t = (document.getElementById('enc-frase') || {}).textContent || '';
+  var ya = function () { b.textContent = 'Copiado'; }, no = function () { b.textContent = 'No se ha podido copiar'; };
+  try { navigator.clipboard.writeText(t).then(ya, no); } catch (e) { no(); }
+}
+function _encApuntar(ref, cambio) {
+  _encPintar('Mirando…');
+  return fetch(RAILWAY_API + '/api/encaje/apuntar', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(Object.assign({ ref: ref }, cambio)) })
+    .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || ''); return mirarEncaje(false); })
+    .catch(function () { _encPintar('No se ha guardado. Prueba otra vez.'); });
+}
+function encajeHoras(id, i) {
+  var h = parseFloat(_encVal(id).replace(',', '.')), d = _enc.datos; if (!d) return;
+  if (!(h > 0 && h <= 24)) { alert('Pon las horas con un número, por ejemplo 3,5'); return; }
+  _encApuntar(i === null ? d.ficha.ref : d.encajes[_enc.cual].otros[i].ref, { horas: h });
+}
+function encajeFuera(i) {
+  var o = _enc.datos.encajes[_enc.cual].otros[i];
+  if (confirm('¿Dejo de proponer a ' + o.nombre + ' (' + o.ref + ')? Su ficha no se toca.')) _encApuntar(o.ref, { fuera: true });
+}
+function mirarEncaje(aMano) {
+  var ref = window._currentPresupuestoRef; if (!_encCaja()) return Promise.resolve();
+  if (!ref) { _encPintar('Guarda primero la ficha.'); return Promise.resolve(); }
+  var n = ++_enc.pide; _enc.hecha = _encFirma(); if (aMano) _enc.abierto = true;
+  _encPintar('Mirando…');
+  return fetch(RAILWAY_API + '/api/encaje?ref=' + encodeURIComponent(ref) + (aMano ? '&nuevo=1' : ''), { headers: apiHeaders() })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (n !== _enc.pide || ref !== window._currentPresupuestoRef) return; if (d.ok === false && !d.motivo) d.motivo = 'No he podido mirarlo. Prueba en un rato.'; _enc.datos = d; _encPintar(''); })
+    .catch(function () { if (n === _enc.pide) _encPintar('No he podido mirarlo. Prueba en un rato.'); });
+}
+function _encMapa(d, e) {
+  cargarLeaflet(function () {
+    var div = document.getElementById('encaje-mapa'); if (!div || typeof L === 'undefined' || _enc.mapa || _enc.datos !== d) return;
+    var m = _enc.mapa = L.map(div, { scrollWheelZoom: false }), b = L.latLngBounds([]);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 18 }).addTo(m);
+    var base = [d.base.lat, d.base.lon]; b.extend(base); L.circleMarker(base, { radius: 7, fillColor: '#333', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(m).bindPopup('Pabellón');
+    var todos = [d.ficha].concat(e.otros), porRef = {}; todos.forEach(function (t) { porRef[t.ref] = t; });
+    var viaje = [base];
+    e.orden.forEach(function (r) { var t = porRef[r]; viaje.push([t.rec.lat, t.rec.lon], [t.ent.lat, t.ent.lon]); });
+    viaje.push(base); L.polyline(viaje, { color: '#777', weight: 2, dashArray: '4,7' }).addTo(m);
+    todos.forEach(function (t, i) {
+      var color = ['#E85C0D', '#1f5fae', '#7a3fa0'][i] || '#333', r = [t.rec.lat, t.rec.lon], f = [t.ent.lat, t.ent.lon]; b.extend(r); b.extend(f);
+      L.polyline([r, f], { color: color, weight: 5, opacity: .85 }).addTo(m);
+      L.circleMarker(r, { radius: 9, fillColor: '#1a7a3f', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(m).bindPopup('<b>Recogida</b> ' + _encEsc(t.nombre) + '<br>' + _encEsc(t.recogida));
+      L.circleMarker(f, { radius: 9, fillColor: '#c0392b', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(m).bindPopup('<b>Entrega</b> ' + _encEsc(t.nombre) + '<br>' + _encEsc(t.entrega));
+      L.marker(r, { interactive: false, icon: L.divIcon({ className: '', iconAnchor: [-8, 24], html: '<div style="display:inline-block;background:' + color + ';color:#fff;padding:2px 7px;border-radius:4px;font:700 13px sans-serif;white-space:nowrap">' + (e.orden.indexOf(t.ref) + 1) + '. ' + _encEsc(t.nombre.split(' ')[0]) + '</div>' }) }).addTo(m);
+    });
+    m.fitBounds(b, { padding: [32, 32] });
+  });
+}
+// Se mira sola cuando la ficha está completa y lleva ocho segundos quieta. Nunca con otra pestaña delante.
+setInterval(function () {
+  try {
+    if (document.hidden || window._presupuestoLoading) return;
+    var c = _encCaja(); if (!c || !c.offsetParent) return;
+    var f = _encFirma(), ref = String(window._currentPresupuestoRef || '');
+    if (_enc.datos && _enc.datos.ficha && _enc.datos.ficha.ref !== ref) { _enc.datos = null; _enc.abierto = false; _enc.cual = 0; _enc.pide++; _encPintar(''); }
+    if (f !== _enc.firma) { _enc.firma = f; _enc.desde = Date.now(); return; }
+    if (!f || f === _enc.hecha || Date.now() - _enc.desde < 8000 || c.contains(document.activeElement)) return;
+    mirarEncaje(false);
+  } catch (e) {}
+}, 2000);
 function descuentoAMedida() {
   var inp = document.getElementById('dto-medida-pct'), msg = document.getElementById('dto-medida-msg');
   var di = function (t) { if (msg) msg.textContent = t; };
@@ -6741,7 +6864,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v775';
+var APP_VERSION = 'v776';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
