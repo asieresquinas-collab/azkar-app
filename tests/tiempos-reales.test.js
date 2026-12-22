@@ -42,7 +42,13 @@ t('C1b · dos colchones, 32 min entre dos; lo escrito a mano no se toca', FILAS[
 t('C1c · el total: 32 + 45 de trabajo y 32 de viaje', EL['tiempo-total-valor'].textContent === '1h 49min' && /Viaje de la recogida a la entrega: 32 min/.test(EL['tiempo-desglose'].textContent), EL['tiempo-total-valor'].textContent + ' · ' + EL['tiempo-desglose'].textContent);
 EL['num-operarios'].value = '1'; ctx.CT(); t('C1d · 🛑 uno solo tarda el doble («16 en recoger y 16 en entregar»)', EL['tiempo-total-valor'].textContent === '3h 6min', EL['tiempo-total-valor'].textContent);
 EL['num-operarios'].value = '2'; EL['asc_rec'] = { getAttribute: () => 'no' }; EL['f_rec_pta'].value = '5º'; ctx.CT(); t('C1e · al cambiar el piso o el ascensor cambian los minutos', FILAS[1].ti.value > 18 && FILAS[2].ti.value === '45', String(FILAS[1].ti.value));
-ctx._kmMin = 0; EL['tiempo-desglose'].textContent = ''; FILAS[0].ti.value = ''; ctx.CT(); t('C1f · sin ruta todavía, el transporte va a ojo y se dice', /a ojo/.test(EL['tiempo-desglose'].textContent));
+ctx._kmMin = 0; EL['tiempo-desglose'].textContent = ''; FILAS = [fila('Colchón', '2')]; ctx.CT(); t('C1f · sin ruta todavía, el transporte va a ojo y se dice', /a ojo/.test(EL['tiempo-desglose'].textContent));
+// v780 · «eso estaba a 0 y he tenido que poner yo un 1»
+const dv = fila('Desplazamiento (35.5 km)', '36'); dv.ti.removeAttribute = () => {}; FILAS = [dv, fila('Colchón', '2')]; ctx._kmMin = 0; ctx.CT();
+t('C1g · 🛑 al abrir una ficha guardada, el viaje ya sale (a ojo por sus km) y suma en el total', dv.ti.value == 33 && /a ojo/.test(dv.tl.textContent) && /Viaje de la recogida a la entrega \(a ojo por los km\): 33 min/.test(EL['tiempo-desglose'].textContent), dv.ti.value + ' · ' + EL['tiempo-desglose'].textContent);
+const d1 = fila('Desplazamiento (35.5 km)', '36', '1', true); d1.ti.removeAttribute = () => { d1.ti.getAttribute = () => ''; }; FILAS = [d1]; ctx._kmMin = 32; ctx.CT();
+t('C1h · 🛑 un «1» puesto a mano para 36 km no tapa el viaje de verdad', d1.ti.value == 32, String(d1.ti.value));
+const d2 = fila('Desplazamiento (35.5 km)', '36', '50', true); FILAS = [d2]; ctx.CT(); t('C1i · pero 50 a mano (hay atasco) se respeta', d2.ti.value === '50');
 t('C2 · los km de otra ficha no se quedan', /window\._kmMin = 0;/.test(HTML));
 t('C3 · el total del servicio va × el factor de los partes reales, y se dice', /var tiempoTrabajoReal=Math\.ceil\(totalMin\*_fReal\/ops\);/.test(HTML) && /según los partes reales/.test(HTML) && /aún sin partes para corregir/.test(HTML));
 t('C4 · el factor se lee de config/tiempos_reales al conectar la nube', /window\._fb\.doc\(window\._fb\.db,'config','tiempos_reales'\)/.test(HTML) && /try \{ _ttCargarFactor\(\); \} catch \(e\) \{\}/.test(HTML));

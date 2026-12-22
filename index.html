@@ -3625,7 +3625,7 @@ function CT(){
   // El campo "Min" de cada fila YA incluye TODO: desmontar, forrar, bajar, cargar, descargar, subir y montar, con sus pisos.
   // v779 · son minutos de reloj con la gente que pide el mueble (un colchón, dos personas: 8 de recogida y 8 de entrega; uno solo tardaría
   //  16 y 16). Para el total: minutos × personas, entre los operarios. La línea del desplazamiento lleva el viaje de la recogida a la entrega.
-  var totalMin=0, viajeMano=0, acc=_ttAccesos();
+  var totalMin=0, viajeMano=0, viajeLinea=0, viajeOjo=false, acc=_ttAccesos();
   var rows=document.querySelectorAll('.cr');
   for(var i=0;i<rows.length;i++){
     var ti=rows[i].querySelector('.tiempo-input'); if(!ti) continue;
@@ -3634,9 +3634,17 @@ function CT(){
     var u=parseFloat(ns[0]?ns[0].value:0)||0, mano=ti.getAttribute('data-mano')==='1', quieto=ti===document.activeElement;
     var tl=rows[i].querySelector('.tm-linea'), pon=function(x){ if(!mano&&!quieto&&ti.value!==String(x)) ti.value=x; };
     if(_ttEsViaje(c)){
-      var vj=window._kmMin>0?Math.round(window._kmMin*(/ida y vuelta/i.test(c)?2:1)):0; if(vj) pon(vj);
-      var vv=parseFloat(ti.value)||0; if(mano&&vv>0) viajeMano=vv;
-      if(tl) tl.textContent=vv>0?'de viaje':'';
+      // v780 · al abrir una ficha guardada aún no hay ruta: primero a ojo por sus km y enseguida la de verdad (_viajeAlAbrir).
+      //  Un «1» para 36 km no vale aunque esté a mano: nadie va a más de 120 por hora.
+      var kmL=_ttKmDeLinea(c,u), vv=parseFloat(ti.value)||0, aOjo=false;
+      if(mano&&!quieto&&vv>0&&vv<kmL*0.5){ mano=false; ti.removeAttribute('data-mano'); ti.value=''; vv=0; }
+      var vj=window._kmMin>0?Math.round(window._kmMin*(/ida y vuelta/i.test(c)?2:1)):0;
+      if(!vj&&!mano&&(!(vv>0)||ti.getAttribute('data-ojo')==='1')&&kmL>0){ vj=Math.round(6+kmL*0.75); aOjo=true; }
+      if(ti.setAttribute) ti.setAttribute('data-ojo',aOjo?'1':'');
+      if(vj) pon(vj);
+      vv=parseFloat(ti.value)||0; if(mano&&vv>0) viajeMano=vv; viajeLinea=vv; viajeOjo=aOjo;
+      if(!(window._kmMin>0)&&!mano) _viajeAlAbrir();
+      if(tl) tl.textContent=vv>0?(aOjo?'de viaje (a ojo)':'de viaje'):'';
       continue;
     }
     var t=c?tiempoEstimadoApp(c,acc):null;
@@ -3651,7 +3659,7 @@ function CT(){
 
   // Transporte
   var distSel=(document.getElementById('t_distancia')||{}).value||'bilbao';
-  var viajeReal=viajeMano||Math.round(window._kmMin||0);   // v779 · el viaje de verdad, de la recogida a la entrega; la lista, solo si no se sabe
+  var viajeReal=viajeMano||viajeLinea||Math.round(window._kmMin||0);   // v779 · el viaje de verdad, de la recogida a la entrega; la lista, solo si no se sabe
   var tiempoTransporte=viajeReal||TIEMPOS_TRANSPORTE[distSel]||30;
 
   // Operarios: el trabajo se divide, el transporte no
@@ -3675,7 +3683,7 @@ function CT(){
   if(desg){
     var parts=[];
     if(tiempoTrabajoReal>0) parts.push('Servicio: '+fmtT(tiempoTrabajoReal)+(_fReal!==1?' (tabla × '+String(_fReal).replace('.',',')+' según los partes reales)':' (tabla; aún sin partes para corregir)'));
-    parts.push((viajeReal?'Viaje de la recogida a la entrega: ':'Transporte (a ojo, aún sin ruta): ')+fmtT(tiempoTransporte));
+    parts.push((viajeReal?'Viaje de la recogida a la entrega'+(viajeOjo?' (a ojo por los km)':'')+': ':'Transporte (a ojo, aún sin ruta): ')+fmtT(tiempoTransporte));
     desg.textContent=parts.join(' + ');
   }
 }
@@ -5730,6 +5738,23 @@ function _ttAccesos(){
 // → { antes, despues, total, personas, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio'|'servicio' }
 function tiempoEstimadoApp(concepto, acc){ return TiemposMuebles.de(concepto, acc&&acc.rec, acc&&acc.ent); }
 function _ttEsViaje(c){ return /^\s*desplaza/i.test(String(c||'')); }
+// v780 · los km de la línea del desplazamiento: los del nombre («35.5 km») o, si no, las unidades
+function _ttKmDeLinea(c,u){ var m=String(c||'').match(/(\d+(?:[.,]\d+)?)\s*km/i); return (m?parseFloat(m[1].replace(',','.')):0)||parseFloat(u)||0; }
+// v780 · al abrir una ficha guardada: busca la ruta SOLO para los minutos. No toca los km ni el precio de la ficha.
+var _viajeVisto='';
+function _viajeAlAbrir(){
+  if(typeof window._geocodeDir!=='function'||typeof window._calcRutaEntre!=='function') return;
+  var val=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; }, sello=function(){ return ((typeof selloDeFicha==='function')?selloDeFicha():'')+'|'+val('f_rec')+'|'+val('f_ent'); };
+  if(val('f_rec').length<3||val('f_ent').length<3) return;
+  var s0=sello(); if(_viajeVisto===s0) return; _viajeVisto=s0;
+  setTimeout(function(){
+    if(sello()!==s0){ if(_viajeVisto===s0) _viajeVisto=''; return; }
+    if(window._kmMin>0) return;
+    window._geocodeDir(val('f_rec')).then(function(a){ return (window._esperarUnPoco?window._esperarUnPoco(1100):Promise.resolve()).then(function(){ return a&&sello()===s0?window._geocodeDir(val('f_ent')):null; }).then(function(b){ return a&&b?window._calcRutaEntre(a,b):null; }); })
+      .then(function(r){ if(!r||!(r.duracion>0)||sello()!==s0||window._kmMin>0) return; window._kmMin=Math.max(1,Math.round(r.duracion/60*1.15)); CT(); })
+      .catch(function(e){ console.warn('[viaje] sin ruta:',e&&e.message); });
+  },1200);
+}
 // el factor medido en los partes firmados (lo deja el servidor en config/tiempos_reales); 1 = todavía no medido
 window._tiemposReales = null;
 function _ttCargarFactor(){
@@ -6880,7 +6905,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v779';
+var APP_VERSION = 'v780';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
