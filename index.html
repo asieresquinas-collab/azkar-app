@@ -3624,7 +3624,11 @@ function CT(){
     var u=parseFloat(ns[0]?ns[0].value:0)||0;
     var minPorUd=parseFloat(ti?ti.value:0)||0;
     totalMin+=u*minPorUd;
+    // v777 · el total de la línea a la vista: el número de arriba es por unidad («3 cajas y pone 1,7»)
+    var tl=rows[i].querySelector('.tm-linea');
+    if(tl) tl.textContent=(u>1&&minPorUd>0)?'× '+String(u).replace('.',',')+' = '+Math.round(u*minPorUd)+' min':'';
   }
+  totalMin=Math.round(totalMin);
 
   // Transporte
   var distSel=(document.getElementById('t_distancia')||{}).value||'bilbao';
@@ -5681,12 +5685,28 @@ function _ttIdx(){
   _TT_MEDIO={ antes: Math.round(med(ant)), despues: Math.round(med(des)) };
   return _TT_IDX;
 }
-// → { antes, despues, total, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio' }
+// v777 · LA DESCARGA TAMBIÉN CUENTA (igual que el servidor, api/catalogo-precios.js · _conDescarga). El 1,7 de la caja era solo
+//  cogerla y bajarla; descargarla valía cero. Descargar son dos tercios de cargar; lo que se monta en destino se queda como estaba.
+var _RE_TT_SERVICIO=/^(desplazamiento|desplazaiento|distancia|salida|servicio base|permiso|guardamuebles|plataforma elevadora|oruga|seguro|mano de obra|dietas?|peajes?|portes?|precio por|tasa|suplemento|descuento|abono|senal\b|(?:segundo )?(?:vehiculo|furgon|furgoneta|camion) adicional|personal (?:para|adicional|de)\b|operarios?\b|mozos?\b|horas? (?:adicional|extra))/;
 function tiempoEstimadoApp(concepto){
+  var t=_ttSinDescarga(concepto);
+  if(!t) return null;
+  if(_RE_TT_SERVICIO.test(_ttNorm(concepto)) && t.como!=='tabla') return { antes:0, despues:0, total:0, como:'servicio' };
+  if(!(t.antes>0) || t.despues>0) return t;
+  var d=(t.antes===1.7||t.antes===9.7)?1.1:Math.max(2,Math.round(t.antes*2/3));
+  return { antes:t.antes, despues:d, descarga:d, total:Math.round((t.antes+d)*10)/10, como:t.como };
+}
+// las fichas de antes llevan escrito el minuto automático viejo (sin descarga): se pone el de ahora; lo que alguien puso a mano se respeta
+function _ttAlDia(concepto,tm){
+  var v=_ttSinDescarga(concepto), n=tiempoEstimadoApp(concepto);
+  return (v && n && n.total>v.total && Math.abs(parseFloat(tm)-v.total)<0.05) ? n.total : tm;
+}
+// → { antes, despues, total, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio' }
+function _ttSinDescarga(concepto){
   var idx=_ttIdx(), c=_ttNorm(concepto);
   if(!c) return null;
   var tam=/\bgrande|\bgran\b|xl\b|\bl\b/.test(c)?'grande':(/pequen|chic[oa]|mini\b|\bbajo\b|\bbaja\b/.test(c)?'pequeno':'');
-  var mP=c.match(/armario[^0-9]*?(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*puertas?/)||c.match(/(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*puertas?[^a-z]*armario/);
+  var mP=/\barmarios?\b/.test(c)?c.match(/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*puertas?\b/):null;
   if(mP){ var nP=/^\d+$/.test(mP[1])?parseInt(mP[1],10):(_TT_NUM[mP[1]]||0); if(nP>0){ var mod=Math.max(1,Math.ceil(nP/2)); return { antes:25*mod, despues:20*mod, total:45*mod, como:'puertas' }; } }
   var ex=idx[c]||idx[c.slice(-1)==='s'?c.slice(0,-1):c+'s'];
   if(!ex){ var sp=_ttNorm(String(concepto).replace(/\(.*?\)/g,' ')); ex=idx[sp]||idx[sp.slice(-1)==='s'?sp.slice(0,-1):sp+'s']; }
@@ -5726,7 +5746,7 @@ function TL_LOOKUP(inp){
   var row=inp.closest('.cr'); if(!row) return;
   var tInp=row.querySelector('.tiempo-input'); if(!tInp||tInp.value) return;
   var name=inp.value.trim();
-  var t=TIEMPOS_BASE[name] ? { total: TIEMPOS_BASE[name][0]+TIEMPOS_BASE[name][1] } : tiempoEstimadoApp(name);   // v732: todo lleva su tiempo
+  var t=tiempoEstimadoApp(name);   // v732: todo lleva su tiempo · v777: con la descarga
   if(t && t.total>0){
     tInp.value=t.total; // desmontaje + montaje = tiempo total por unidad
     CT();
@@ -6028,6 +6048,7 @@ function chk2p(inp){
 function AR(c,z,u,p,d,tm,tam){
   if (!window._presupuestoLoading) window._rowsTocadasTs = Date.now(); // v648
   c=c||''; z=z||'Salón'; u=u||''; p=p||''; d=d||''; tm=tm||''; tam=tam||'Estándar';
+  if(c && tm) tm=_ttAlDia(c,tm);   // v777
   var ph=document.getElementById('rph');
   if(ph) ph.parentNode.removeChild(ph);
   rid++;
@@ -6041,13 +6062,13 @@ function AR(c,z,u,p,d,tm,tam){
     +'<input type="number" min="0" step="0.01" placeholder="0,00" value="'+p+'" oninput="CA()">'
     +'<input type="number" class="col-dto" min="0" max="100" step="1" placeholder="0" value="'+d+'" oninput="CA()">'
     +'<div class="ctot" id="t'+id+'">—</div>'
-    +'<input type="number" min="0" step="1" placeholder="0" value="'+tm+'" class="tiempo-input col-tiempo" oninput="CT()" style="text-align:center;font-size:11px;color:#1B4F8A;font-weight:700">'
+    +'<div class="col-tiempo" style="min-width:0;text-align:center"><input type="number" min="0" step="0.1" placeholder="0" value="'+tm+'" title="Minutos por unidad, de una persona: cargar, descargar y montar" class="tiempo-input col-tiempo" oninput="CT()" style="width:100%;box-sizing:border-box;text-align:center;font-size:11px;color:#1B4F8A;font-weight:700"><span class="tm-linea" style="display:block;font-size:9px;line-height:1.2;color:#5A6B7B"></span></div>'
     +'<button class="bdel" onclick="DR('+id+')" title="Eliminar">✕</button>';
   document.getElementById('tb').appendChild(div);
   div.querySelector('input[list]').focus();
   if(c && !tm){
     // v732 · todo lleva su tiempo: la tabla, o el tiempo medio (puertas, cajas, familia, media) si no está
-    var t=TIEMPOS_BASE[c] ? { total: TIEMPOS_BASE[c][0]+TIEMPOS_BASE[c][1] } : tiempoEstimadoApp(c);
+    var t=tiempoEstimadoApp(c);
     if(t && t.total>0) div.querySelector('.tiempo-input').value=t.total;
   }
   CA(); CT();
@@ -6864,7 +6885,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v776';
+var APP_VERSION = 'v777';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
