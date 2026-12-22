@@ -3377,14 +3377,22 @@ function _encCaja() {
   antes.parentNode.insertBefore(c, antes.nextSibling); _encPintar(''); return c;
 }
 var _encBtn = 'border:none;border-radius:6px;padding:11px 14px;font-weight:800;font-size:15px;cursor:pointer;min-height:44px;font-family:inherit;';
+// v779 · «del punto B, que es la entrega, al punto A del siguiente»: cada tramo del día, con sus kilómetros y su rato
+function _encTramos(l) {
+  return '<div style="margin-top:6px;background:#fff;border-radius:6px;padding:7px 11px">' + (l || []).map(function (x) { return '<div' + (x.entre ? ' style="font-weight:700"' : '') + '>' + _encEsc(x.texto) + ': ' + x.km + ' km, ' + _encEsc(x.tiempo) + '</div>'; }).join('') + '</div>';
+}
+function _encJuntos(j) {
+  if (!j) return '';
+  return '<div style="margin-top:6px"><b>' + _encEsc('El ' + j.dia_texto + ' ya tiene además ' + j.con.map(function (o) { return o.nombre + ' (' + o.ref + ')'; }).join(' y ')) + '.</b> Todo el día: <b>' + _encEsc(j.total) + '</b> y <b>' + j.km + ' km</b>' + (j.cabe ? '' : ' <b style="color:#8a2f1d">— se pasa de ocho horas</b>') + '.</div>' + _encTramos(j.tramos);
+}
 function _encPintar(aviso) {
   var c = document.getElementById('encaje-caja'); if (!c) return;
   if (_enc.mapa) { try { _enc.mapa.remove(); } catch (e) {} _enc.mapa = null; }
-  var d = _enc.datos, l = (d && d.encajes) || [], h = '<div style="font-weight:800;font-size:15px;letter-spacing:.5px">¿ENCAJA CON OTRO CLIENTE?</div>';
+  var d = _enc.datos, l = (d && d.encajes) || [], h = '<div style="font-weight:800;font-size:15px;letter-spacing:.5px">¿ENCAJA CON OTRO CLIENTE?</div>' + (aviso ? '' : _encJuntos(d && d.juntos));
   var mirar = '<button type="button" onclick="mirarEncaje(true)" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">' + (d ? 'Volver a mirar' : 'Mirar') + '</button>';
   if (aviso) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(aviso) + '</div>' + (/^Mirando/.test(aviso) ? '' : mirar); return; }
   if (!d) { c.innerHTML = h + mirar; return; }
-  if (d.motivo) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(d.motivo) + '</div>' + (d.cerrada || d.lejos ? '' : mirar); return; }
+  if (d.motivo) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(d.motivo) + '</div>' + ((d.cerrada || d.lejos) && !d.juntos ? '' : mirar); return; }
   var misHoras = '<div style="margin-top:10px">Este trabajo son <input type="text" inputmode="decimal" id="enc-h-mia" value="' + _encH(d.ficha.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas'
     + (d.ficha.horas_de === 'tuyas' ? ' (las pusiste tú)' : ' (aproximado, corrígelo si no es)') + ' <button type="button" onclick="encajeHoras(\'enc-h-mia\',null)" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button></div>';
   if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px">Ahora mismo no encaja con nadie en ocho horas. El precio se queda como está.</div>' + misHoras + mirar; return; }
@@ -3394,15 +3402,15 @@ function _encPintar(aviso) {
   if (!_enc.abierto) { c.innerHTML = h + '<button type="button" onclick="encajeAbrir()" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">Ver el mapa y el precio</button>'; return; }
   if (l.length > 1) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + l.map(function (x, i) { return '<button type="button" onclick="encajeElegir(' + i + ')" style="' + _encBtn + (i === _enc.cual ? 'background:#14452a;color:#fff' : 'background:#fff;color:#14452a;border:1px solid #8fb89d') + '">' + _encEsc(x.otros[0].nombre.split(' ')[0] + (x.dia ? ' · ' + x.dia.slice(8) + '/' + x.dia.slice(5, 7) : '')) + '</button>'; }).join('') + '</div>';
   h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>';
-  h += '<div style="margin-top:8px"><b>' + _encEsc((e.dia ? e.dia_texto.charAt(0).toUpperCase() + e.dia_texto.slice(1) : 'Sin día puesto') + ', con ' + nombres(e)) + '</b>, ' + (e.clase === 'cerrado' ? 'que ya está cerrado.' : 'que está sin cerrar.') + '</div>';
-  h += '<div>Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.</div>';
+  h += '<div style="margin-top:8px"><b>' + _encEsc((e.dia ? e.dia_texto.charAt(0).toUpperCase() + e.dia_texto.slice(1) : 'Sin día puesto') + ', con ' + nombres(e)) + '</b>, ' + _encEsc(e.estado ? e.estado + '.' : (e.clase === 'cerrado' ? 'que ya está cerrado.' : 'que está sin cerrar.')) + (e.trabajos === 3 ? ' <b>Tres en un día.</b>' : '') + '</div>';
+  h += '<div>Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.</div>' + _encTramos(e.tramos);
   h += '<div style="margin-top:8px;font-weight:700">' + _encEsc(e.consejo) + '</div>';
   if (e.frase) h += '<div style="margin-top:8px;background:#fff;border-left:4px solid #14452a;border-radius:4px;padding:9px 11px"><span id="enc-frase">' + _encEsc(e.frase) + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" onclick="encajeCopiar(this)" style="' + _encBtn + 'background:#14452a;color:#fff">Copiar para el cliente</button>'
     + (e.precio.baja ? '<button type="button" onclick="encajePorcentaje(' + Number(e.precio.baja) + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Preparar el ' + Number(e.precio.baja) + ' %</button>' : '') + '</div>';
   if (e.avisos.length) h += '<ul style="margin:10px 0 0;padding-left:20px">' + e.avisos.map(function (a) { return '<li>' + _encEsc(a) + '</li>'; }).join('') + '</ul>';
   h += misHoras;
   h += e.otros.map(function (o, i) { return '<div style="margin-top:8px">' + _encEsc(o.nombre) + ' son <input type="text" inputmode="decimal" id="enc-h-' + i + '" value="' + _encH(o.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas <button type="button" onclick="encajeHoras(\'enc-h-' + i + '\',' + i + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button>'
-    + (e.clase === 'abierto' ? ' <button type="button" onclick="encajeFuera(' + i + ')" style="' + _encBtn + 'background:#fff;color:#8a2f1d;border:1px solid #d9a79c">Este ya no quiere</button>' : '') + '</div>'; }).join('');
+    + ((o.abierto === undefined ? e.clase === 'abierto' : o.abierto) ? ' <button type="button" onclick="encajeFuera(' + i + ')" style="' + _encBtn + 'background:#fff;color:#8a2f1d;border:1px solid #d9a79c">Este ya no quiere</button>' : '') + '</div>'; }).join('');
   if (d.aviso_agenda) h += '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>';
   c.innerHTML = h + mirar; _encMapa(d, e);
 }
@@ -3614,25 +3622,37 @@ function calcAbono(){
 
 // ── Calcular tiempo total estimado ──────────────────────────
 function CT(){
-  // El campo "Min" de cada fila YA incluye TODO: desmontar, forrar, bajar, subir, montar
-  // No se suma nada aparte. Solo se divide entre operarios y se suma transporte.
-  var totalMin=0;
+  // El campo "Min" de cada fila YA incluye TODO: desmontar, forrar, bajar, cargar, descargar, subir y montar, con sus pisos.
+  // v779 · son minutos de reloj con la gente que pide el mueble (un colchón, dos personas: 8 de recogida y 8 de entrega; uno solo tardaría
+  //  16 y 16). Para el total: minutos × personas, entre los operarios. La línea del desplazamiento lleva el viaje de la recogida a la entrega.
+  var totalMin=0, viajeMano=0, acc=_ttAccesos();
   var rows=document.querySelectorAll('.cr');
   for(var i=0;i<rows.length;i++){
-    var ti=rows[i].querySelector('.tiempo-input');
+    var ti=rows[i].querySelector('.tiempo-input'); if(!ti) continue;
+    var ci=rows[i].querySelector('input[list]'), c=ci?ci.value.trim():'';
     var ns=rows[i].querySelectorAll('input[type=number]');
-    var u=parseFloat(ns[0]?ns[0].value:0)||0;
-    var minPorUd=parseFloat(ti?ti.value:0)||0;
-    totalMin+=u*minPorUd;
+    var u=parseFloat(ns[0]?ns[0].value:0)||0, mano=ti.getAttribute('data-mano')==='1', quieto=ti===document.activeElement;
+    var tl=rows[i].querySelector('.tm-linea'), pon=function(x){ if(!mano&&!quieto&&ti.value!==String(x)) ti.value=x; };
+    if(_ttEsViaje(c)){
+      var vj=window._kmMin>0?Math.round(window._kmMin*(/ida y vuelta/i.test(c)?2:1)):0; if(vj) pon(vj);
+      var vv=parseFloat(ti.value)||0; if(mano&&vv>0) viajeMano=vv;
+      if(tl) tl.textContent=vv>0?'de viaje':'';
+      continue;
+    }
+    var t=c?tiempoEstimadoApp(c,acc):null;
+    pon(t&&t.total>0?t.total:'');
+    var minPorUd=parseFloat(ti.value)||0;
+    if(minPorUd>0) totalMin+=u*minPorUd*(t&&t.como!=='servicio'?t.personas:1);
     // v777 · el total de la línea a la vista: el número de arriba es por unidad («3 cajas y pone 1,7»)
-    var tl=rows[i].querySelector('.tm-linea');
-    if(tl) tl.textContent=(u>1&&minPorUd>0)?'× '+String(u).replace('.',',')+' = '+Math.round(u*minPorUd)+' min':'';
+    var n1=function(x){ return String(x).replace('.',','); };
+    if(tl) tl.textContent=!(minPorUd>0)?'':((!mano&&t&&t.total===minPorUd?n1(t.antes)+' recoger\n'+n1(t.despues)+' entregar':'')+(u>1?'\n× '+n1(u)+' = '+Math.round(u*minPorUd)+' min':''));
   }
   totalMin=Math.round(totalMin);
 
   // Transporte
   var distSel=(document.getElementById('t_distancia')||{}).value||'bilbao';
-  var tiempoTransporte=TIEMPOS_TRANSPORTE[distSel]||30;
+  var viajeReal=viajeMano||Math.round(window._kmMin||0);   // v779 · el viaje de verdad, de la recogida a la entrega; la lista, solo si no se sabe
+  var tiempoTransporte=viajeReal||TIEMPOS_TRANSPORTE[distSel]||30;
 
   // Operarios: el trabajo se divide, el transporte no
   var opSel=document.getElementById('num-operarios');
@@ -3655,7 +3675,7 @@ function CT(){
   if(desg){
     var parts=[];
     if(tiempoTrabajoReal>0) parts.push('Servicio: '+fmtT(tiempoTrabajoReal)+(_fReal!==1?' (tabla × '+String(_fReal).replace('.',',')+' según los partes reales)':' (tabla; aún sin partes para corregir)'));
-    parts.push('Transporte: '+fmtT(tiempoTransporte));
+    parts.push((viajeReal?'Viaje de la recogida a la entrega: ':'Transporte (a ojo, aún sin ruta): ')+fmtT(tiempoTransporte));
     desg.textContent=parts.join(' + ');
   }
 }
@@ -3810,6 +3830,7 @@ function toggleAscensor(tipo) {
     btn.style.background = '#f5f5f5';
     btn.style.color = '#888';
   }
+  try { CT(); } catch (e) {}   // v779 · con o sin ascensor cambian los minutos
 }
 function setAscensor(tipo, val) {
   var btn = document.getElementById('asc_' + tipo);
@@ -3831,7 +3852,13 @@ function setAscensor(tipo, val) {
     btn.style.background = '#f5f5f5';
     btn.style.color = '#888';
   }
+  try { if (!window._presupuestoLoading) CT(); } catch (e) {}   // v779
 }
+// v779 · el piso se escribe en la dirección, en su casilla o en las observaciones: al cambiar, se rehacen los minutos
+(function () {
+  var t = null;
+  document.addEventListener('input', function (ev) { if (/^f_(rec|ent|obs|rec_pta|ent_pta)$/.test((ev.target || {}).id || '')) { clearTimeout(t); t = setTimeout(function () { try { CT(); } catch (e) {} }, 400); } });
+})();
 
 function SY(){
   function G(id){ var e=document.getElementById(id); return e?e.value:''; }
@@ -4107,6 +4134,7 @@ function soltarEstadoDeRuta(){
   window._rutaEntera = null;                                // v561: ni el recorrido entero de sus paradas
   window._kmRutaBase = 0;                                   // v567: ni los km base (los del «ida y vuelta»)
   window._kmTiempoStr = '';                                 // v567: ni el tiempo del viaje
+  window._kmMin = 0;                                        // v779: ni sus minutos
   window._kmEnteroOn = false;                               // v567: ni la elección «cobrar la ida entera» (es de SU ficha)
   window._gruaEncendioClausula = false;                     // v420/v567: y quién encendió la cláusula de la grúa
   try { if (typeof _precioAutonomoData !== 'undefined') _precioAutonomoData = null; } catch (e) {}   // v567: la oferta del autónomo era del otro
@@ -5483,129 +5511,159 @@ function conSubida(x) { return Math.round(Number(x) * SUBIDA_2026_11.factor * 10
 function subeConLaSubida(nombre) { return SUBIDA_2026_11.solo.test(String(nombre || '').trim()); }
 Object.keys(PRECIOS_FLAT).forEach(function (k) { if (subeConLaSubida(k) && PRECIOS_FLAT[k] > 0) PRECIOS_FLAT[k] = conSubida(PRECIOS_FLAT[k]); });
 
-// ── Tiempos estimados por artículo (minutos, 1 operario) ─────
-// Formato: { nombre: [desmontaje+embalaje, montaje] } o { nombre: [manipulación, 0] }
-// v732 · LA MISMA TABLA QUE EL SERVIDOR (api/catalogo-precios.js): faltaban 52 cosas (armarios por puertas, mesillas, camas…)
-var TIEMPOS_BASE = {
-  // 2.7.671 · los que faltaban, vistos en las 600 fichas reales (/api/plan/huecos).
-  // Formato: [desmontar+forrar, montar]. Puestos por lo que cuesta cada cosa de verdad
-  // y coherentes con los de al lado (un somier 10+10, una cómoda 15+0, un armario 25+20).
-  // 2.7.677 · EL TIEMPO DE LOS ARMARIOS COMO LOS ESCRIBE ASIER («armario (3 PUERTAS ESPEJO)»).
-  // Solo TIEMPO — el precio no se toca, que ya está bien. Un módulo de armario es de dos
-  // puertas, así que: 2 puertas = 1 módulo · 3 puertas = 2 módulos · 4 puertas = 2 módulos ·
-  // 5 o 6 puertas = 3 módulos. Si para Asier no es así, se cambian estas cuatro líneas.
-  'Armario 1 puerta':[25, 20], 'Armario 2 puertas':[25, 20],
-  'Armario 3 puertas':[50, 40], 'Armario 4 puertas':[50, 40],
-  'Armario 5 puertas':[75, 60], 'Armario 6 puertas':[75, 60],
-  'Mesilla':[5, 0], 'Mesillas':[5, 0],   // en singular también: en las fichas sale «Mesilla (alta)», «Mesilla (marmol)»
-  'Cama estructura':[20, 20], 'Camas estructura':[20, 20], 'Cama articulada':[30, 30], 'Cama ariculada':[30, 30], 'Binoteca':[10, 5],
-  'Mesa centro':[10, 5], 'Mesa aux':[5, 0], 'Mesa auxiliar':[5, 0],
-  'Armario módulo':[25, 20], 'Armario tela':[15, 10],
-  'Sofá chaise longue':[25, 10], 'Sofá chaisse longue':[25, 10], 'Chaise longue':[25, 10], 'Mecedora':[10, 0], 'Banqueta':[5, 0],
-  'Taburete':[3, 0], 'Revistero':[3, 0], 'Reposapiés':[3, 0],
-  'Televisor':[10, 5], 'Pantalla':[10, 5], 'Televisores':[10, 5],
-  'Sinfonier':[10, 0], 'Tocador':[15, 10], 'Baúl':[10, 0],
-  'Reloj de pie':[15, 10], 'Bureau':[20, 15], 'Alacena':[20, 15],
-  'Mueble bajo':[20, 15], 'Baldas':[5, 0], 'Burro':[5, 5],
-  'Bicicleta estática':[10, 5], 'Escalera':[5, 0], 'Escalera pequeña':[3, 0],
-  'Tabla de planchar':[3, 0], 'Mesa de planchar':[3, 0],
-  'Aspiradora':[3, 0], 'Cafetera':[2, 0], 'Aire acondicionado':[15, 0], 'Ventilador':[5, 0],
-  'Mesa terraza':[10, 10], 'Planta grande':[10, 0], 'Plantas medianas':[5, 0],
-  'Macetas + planta pequeña':[3, 0], 'Maceta':[3, 0], 'Cuadro grande':[5, 0],
-  'Armario 1 módulo':[25, 20],
-  'Armario 2 módulos':[50, 40],
-  'Armario 3 módulos':[75, 60],
-  'Armario 4+ módulos':[100, 80],
-  'Estantería':[20, 20],
-  'Estantería pequeña':[15, 15],
-  'Cama individual':[15, 15],
-  'Canapé':[25, 25],
-  'Canapé/Cama nido':[25, 25],
-  'Cuna':[20, 20],
-  'Litera':[30, 30],
-  'Somier':[10, 10],
-  'Colchón':[5, 0],
-  'Mesa comedor':[15, 15],
-  'Mesa cocina':[15, 15],
-  'Escritorio':[15, 10],
-  'Escritorio sin cajoneras':[15, 10],
-  'Escritorio con cajoneras':[20, 15],
-  'Módulo cocina':[30, 25],
-  'Mueble baño':[20, 15],
-  'Mueble grande':[40, 35],
-  'Mueble mediano':[25, 20],
-  'Mesillas':[5, 0],
-  'Mesita auxiliar':[5, 0],
-  'Zapatero':[10, 0],
-  'Taquillón':[10, 0],
-  'Comoda':[15, 0],
-  'Aparador':[20, 0],
-  'Vitrina':[20, 0],
-  'Consola':[10, 0],
-  'Mueble TV pequeño':[10, 0],
-  'Cabecero':[8, 0],
-  'Cajonera':[10, 0],
-  'Cambiador':[10, 0],
-  'Puf':[3, 0],
-  'Trona bebé':[5, 0],
-  'Mesa niño con sillas':[8, 0],
-  'Mesa niño':[5, 0],
-  'Arcón':[10, 0],
-  'Banco':[8, 0],
-  'Sofá dos plazas':[15, 0],
-  'Sofá tres plazas':[20, 0],
-  'Butacas':[10, 0],
-  'Sillas comedor':[3, 0],
-  'Sillas cocina':[3, 0],
-  'Sillas escritorio':[3, 0],
-  'Sillas galán':[3, 0],
-  'Sillas':[3, 0],
-  'Televisor pequeño':[10, 0],
-  'Televisor grande':[15, 0],
-  'Nevera':[20, 0],
-  'Lavadora':[15, 0],
-  'Secadora':[15, 0],
-  'Lavavajillas':[15, 0],
-  'Horno':[10, 0],
-  'Campana':[15, 5],
-  'Fregadero':[15, 10],
-  'Encimera':[20, 15],
-  'Panificadora':[5, 0],
-  'Arcón congelador':[15, 0],
-  'Microondas':[5, 0],
-  'Espejo grande':[15, 0],
-  'Espejo':[10, 0],
-  'Cuadros grandes (hasta 1 m)':[10, 0],
-  'Cuadros pequeños':[5, 0],
-  'Cuadros medianos':[7, 0],
-  'Cuadros':[5, 0],
-  'Lámpara techo':[10, 8],
-  'Lámpara pie':[5, 0],
-  'Lámpara mesa':[3, 0],
-  'Alfombras':[5, 0],
-  'Cortinas':[10, 0],
-  'Mampara':[15, 10],
-  'Perchero':[5, 0],
-  'Vinoteca':[10, 0],
-  'Tendedero':[3, 0],
-  'Armario escobero':[10, 0],
-  'Bicicletas':[5, 0],
-  'Piano pared eléctrico':[30, 0],
-  'Caballetes':[5, 0],
-  // 2.7.1063 · LOS TIEMPOS MEDIDOS DE ASIER (25-oct): coger y bajar cajas ya hechas, tres cajas en cinco minutos (1,7 min la caja);
-  //  hacer una caja, ocho minutos, y luego bajarla (1,7 más): 9,7 por caja hecha por nosotros
-  'Cajas/Maletas (max 15kg)':[1.7, 0],
-  'Bultos':[1.7, 0],
-  'Hacer cajas':[9.7, 0],
-  'Rag':[15, 0],
-  'Caja perchero':[5, 0]
-};
+/* TIEMPOS-MUEBLES · INICIO (este trozo es IDÉNTICO en azkar-presupuestos/api/tiempos-muebles.js y en azkar-app/index.html) */
+// 22-dic-2026 · Asier: «no puedes tardar 10 minutos en coger, bajar una nevera del quinto, cargarla, transportarla y volver a subirla.
+//  Revisa todos los artículos y pon los tiempos reales contando todo». Y su medida: un colchón, 15-16 minutos, «8 de recogida y 8 de entrega».
+//  La tabla sale de cruzar la de Gemini, la de Codex y lo medido por él (colchón 8 + 8; cajas, tres en cinco minutos; hacer una caja, ocho).
+//  Los minutos son DE RELOJ, con la gente que hace falta para ese mueble. Asier: «un colchón, uno solo tardaría 16 en recoger y 16 en
+//  entregar; si son dos, 8 y 8». El total del servicio = minutos × personas que pide el mueble, entre los que van. Cada artículo:
+//    [en la recogida: vaciar, desmontar y forrar · en la entrega: desembalar y montar · personas · viajes del piso al camión · 1 si pesa]
+//  A eso se le suman los viajes, que dependen del piso y del ascensor de ESA ficha, en la recogida y en la entrega. La carretera va aparte.
+var TiemposMuebles = (function () {
+  var TABLA = {
+    'Aire acondicionado':[6,4,2,1,1], 'Alacena':[11,8,2,1,1], 'Alfombras':[5,4,1,0.7,0], 'Altavoz':[4,2,1,0.7,0], 'Amplificador':[5,3,1,0.7,0], 
+    'Aparador':[9,5,2,1,1], 'Archivador metálico':[5,3,2,1,1], 'Arcón':[4,2,2,1,0], 'Arcón congelador':[6,3,2,1,1], 'Armario 1 módulo':[15,17,2,1.5,0], 
+    'Armario 1 puerta':[11,12,2,1,0], 'Armario 2 módulos':[28,32,2,2.5,0], 'Armario 2 puertas':[15,17,2,1.5,0], 'Armario 3 módulos':[42,47,2,3.5,0], 
+    'Armario 3 puertas':[28,32,2,2.5,0], 'Armario 4 puertas':[28,32,2,2.5,0], 'Armario 4+ módulos':[56,62,2,4.5,0], 'Armario 5 puertas':[42,47,2,3.5,0], 
+    'Armario 6 puertas':[42,47,2,3.5,0], 'Armario bajo':[10,10,2,1,0], 'Armario escobero':[11,11,2,1,0], 'Armario esquinero':[30,33,2,2.5,0], 
+    'Armario módulo':[15,17,2,1.5,0], 'Armario puente':[40,46,2,3.5,0], 'Armario tela':[13,14,1,0.7,0], 'Aspiradora':[3,2,1,0.7,0], 
+    'Baldas':[4,3,1,0.25,0], 'Banco':[3,2,2,1,0], 'Banqueta':[3,2,1,0.5,0], 'Barbacoa':[5,3,2,1,1], 'Baúl':[4,2,2,1,0], 'Bicicleta elíptica':[5,3,2,1,1], 
+    'Bicicleta estática':[3,2,2,1,1], 'Bicicletas':[5,3,1,0.7,0], 'Bolsa':[0,0,1,0.34,0], 'Bultos':[0,0,1,0.34,0], 'Bureau':[7,4,2,1,1], 
+    'Burro':[5,4,1,0.7,0], 'Butacas':[4,2,2,1,0], 'Caballetes':[3,2,1,0.5,0], 'Cabecero':[3,3,2,1,0], 'Cafetera':[4,2,1,0.5,0], 
+    'Caja fuerte grande':[5,4,4,1,1], 'Caja fuerte pequeña':[3,2,2,1,1], 'Caja perchero':[6,4,1,0.7,0], 'Cajas/Maletas (max 15kg)':[0,0,1,0.34,0], 
+    'Cajonera':[7,4,1,0.7,0], 'Cama articulada':[18,20,2,1,1], 'Cama de matrimonio completa con cabecero':[20,22,2,2.5,1], 
+    'Cama elevable de hospital':[15,17,3,2,1], 'Cama estructura':[12,13,2,1,0], 'Cama individual':[10,11,2,1,0], 'Cama nido':[16,18,2,2,0], 
+    'Camas estructura':[11,14,2,1,0], 'Cambiador':[4,3,2,1,0], 'Campana':[6,5,2,1,0], 'Canapé':[16,18,2,2,1], 'Canapé/Cama nido':[17,19,2,2,1], 
+    'Carrito':[3,2,1,0.7,0], 'Chaise longue':[7,5,2,1,1], 'Cinta de correr':[7,5,2,1,1], 'Cocina de gas o vitrocerámica':[7,6,2,1,1], 
+    'Colchón':[3,3,2,1,0], 'Colchón de cuna':[3,2,1,0.5,0], 'Colgador':[3,2,1,0.5,0], 'Comoda':[6,3,2,1,1], 'Congelador':[5,3,2,1,1], 
+    'Consola':[4,2,2,1,0], 'Corcho o pizarra':[5,4,1,0.7,0], 'Cortinas':[6,8,1,0.33,0], 'Cuadro grande':[5,2,2,1,0], 'Cuadros':[3,2,1,0.33,0], 
+    'Cuadros grandes (hasta 1 m)':[7,4,1,0.5,0], 'Cuadros medianos':[6,3,1,0.33,0], 'Cuadros pequeños':[4,2,1,0.25,0], 'Cuna':[16,18,1,2,0], 
+    'Encimera':[9,8,2,1,1], 'Escalera':[2,2,1,0.7,0], 'Escalera pequeña':[2,1,1,0.5,0], 'Escritorio':[11,12,2,1,0], 
+    'Escritorio con cajoneras':[13,15,2,2,0], 'Escritorio sin cajoneras':[8,8,2,1,0], 'Espejo':[6,3,1,0.7,0], 'Espejo de pie':[4,2,2,1,0], 
+    'Espejo grande':[6,3,2,1,1], 'Estantería':[6,4,2,1,1], 'Estantería pequeña':[13,7,1,0.7,0], 'Fregadero':[6,6,2,1,0], 'Frigorífico':[8,4,2,1,1], 
+    'Frigorífico combi':[8,4,2,1,1], 'Hacer cajas':[8,0,1,0.34,0], 'Horno':[6,5,2,1,1], 'Impresora':[5,3,1,0.7,0], 
+    'Impresora multifunción de oficina':[7,4,2,1,1], 'Jarrón':[5,3,1,0.5,0], 'Lámpara mesa':[4,2,1,0.5,0], 'Lámpara pie':[6,4,1,0.7,0], 
+    'Lámpara techo':[11,12,1,0.7,0], 'Lavadora':[6,5,2,1,1], 'Lavadora y secadora en torre':[12,12,2,1,1], 'Lavavajillas':[6,6,2,1,1], 
+    'Librería':[14,12,2,1,1], 'Litera':[25,29,2,2.5,0], 'Maceta':[3,1,1,0.5,0], 'Macetas + planta pequeña':[3,2,1,0.33,0], 'Maleta':[0,0,1,0.5,0], 
+    'Mampara':[12,13,2,1,1], 'Máquina de coser':[6,3,1,0.7,0], 'Mecedora':[6,3,1,0.7,0], 'Mesa aux':[4,2,1,0.7,0], 'Mesa auxiliar':[4,2,1,0.7,0], 
+    'Mesa centro':[3,2,2,1,0], 'Mesa cocina':[6,5,2,1,0], 'Mesa comedor':[11,11,2,1,1], 'Mesa de billar':[24,29,4,2.5,1], 'Mesa de planchar':[3,1,1,0.5,0], 
+    'Mesa de reuniones grande':[20,22,2,2,1], 'Mesa en L de oficina':[16,18,2,2,0], 'Mesa niño':[4,3,1,0.7,0], 'Mesa niño con sillas':[6,3,1,2,0], 
+    'Mesa plegable':[4,2,1,0.7,0], 'Mesa redonda':[9,10,2,1,1], 'Mesa terraza':[4,2,2,1,0], 'Mesilla':[4,2,1,0.7,0], 'Mesillas':[4,2,1,0.7,0], 
+    'Mesita auxiliar':[4,2,1,0.7,0], 'Microondas':[5,3,1,0.7,0], 'Módulo cocina':[9,8,2,1,0], 'Moto':[5,3,2,1,1], 'Mueble bajo':[5,3,2,1,0], 
+    'Mueble bajo TV':[4,2,2,1,0], 'Mueble baño':[6,4,2,1,0], 'Mueble de salón':[22,20,2,2,1], 'Mueble grande':[18,10,2,1,1], 'Mueble mediano':[8,5,2,1,0], 
+    'Mueble TV pequeño':[7,4,1,0.7,0], 'Nevera':[8,4,2,1,1], 'Nevera americana':[11,8,2,1.2,1], 'Ordenador y pantalla':[11,9,1,2,0], 
+    'Pantalla':[6,4,1,0.7,0], 'Paragüero':[2,1,1,0.5,0], 'Patinete':[3,1,1,0.7,0], 'Percha burro con ropa':[4,3,2,1,0], 'Perchero':[3,2,1,0.7,0], 
+    'Piano de cola':[19,16,4,1,1], 'Piano pared':[8,5,4,1,1], 'Piano pared eléctrico':[8,5,2,1,1], 'Planta grande':[4,2,2,1,1], 
+    'Plantas medianas':[3,2,1,0.7,0], 'Puf':[3,1,1,0.5,0], 'Radiador':[6,4,1,0.7,0], 'Reloj de pared':[4,3,1,0.5,0], 'Reloj de pie':[11,9,2,1,1], 
+    'Reposapiés':[4,2,1,0.5,0], 'Revistero':[2,1,1,0.5,0], 'Rollo de alfombra grande':[4,3,2,1,1], 'Secadora':[4,4,2,1,1], 'Sillas':[3,2,1,0.5,0], 
+    'Sillas cocina':[2,1,1,0.5,0], 'Sillas comedor':[3,2,1,0.5,0], 'Sillas escritorio':[4,2,1,0.7,0], 'Sillas galán':[3,2,1,0.7,0], 'Sillón':[4,2,2,1,0], 
+    'Sillón relax eléctrico':[6,4,2,1,1], 'Sinfonier':[5,3,2,1,1], 'Sofá cama':[9,5,2,1,1], 'Sofá chaise longue':[10,6,2,1.5,1], 
+    'Sofá dos plazas':[7,4,2,1,1], 'Sofá rinconera':[12,8,2,2,1], 'Sofá tres plazas':[9,5,2,1,1], 'Sombrilla':[3,2,1,0.7,0], 'Somier':[3,2,2,1,0], 
+    'Tabla de planchar':[2,1,1,0.5,0], 'Taburete':[2,2,1,0.5,0], 'Tapa de canapé':[3,3,2,1,1], 'Taquilla metálica':[4,2,2,1,1], 'Taquillón':[5,3,2,1,0], 
+    'Televisor':[10,6,1,0.7,0], 'Televisor de más de 65 pulgadas':[9,6,2,1,1], 'Televisor grande':[7,4,2,1,0], 'Televisor pequeño':[6,4,1,0.7,0], 
+    'Televisores':[10,6,1,0.7,0], 'Tendedero':[3,2,1,0.5,0], 'Tocador':[7,5,2,1,1], 'Trona bebé':[4,2,1,0.7,0], 'Ventilador':[4,2,1,0.7,0], 
+    'Vinoteca':[5,3,2,1,1], 'Vitrina':[12,7,2,1,1], 'Zapatero':[4,2,2,1,0]
+  };
+  var NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
+  var VACIAS = ' de del la el los las un una unos unas con sin para y o en al a grande grandes pequeno pequena pequenos pequenas mediano mediana medianos medianas duda destino ';
+  var SINONIMOS = { chaisse: 'chaise', chaislong: 'chaise', chaiselongue: 'chaise', ariculada: 'articulada', binoteca: 'vinoteca', frigorifico: 'nevera', tele: 'televisor', tv: 'televisor', bici: 'bicicleta', monitor: 'pantalla', ordenadore: 'ordenador', au: 'auxiliar', aux: 'auxiliar', infantil: 'nino', baja: 'centro' };
+  // «armario», «sofá», «mesa»… sin decir más: el normal de cada familia [normal, grande, pequeño]
+  var NORMAL = { armario: ['Armario 2 módulos', 'Armario 3 módulos', 'Armario 1 módulo'], mesa: ['Mesa comedor', 'Mesa comedor', 'Mesa auxiliar'], cama: ['Cama estructura', 'Cama de matrimonio completa con cabecero', 'Cama individual'], sofa: ['Sofá tres plazas', 'Sofá chaise longue', 'Sofá dos plazas'], piano: ['Piano pared', 'Piano pared', 'Piano pared eléctrico'] };
+  var SERVICIO = /^(km\b|tirar\b|a meruelo|dejar en|precio |cocina$|(?:habitacion|dormitorio|salon|salita|sala|pasillo|entrada|recibidor|bano|balcon|terraza|comedor|despacho|recepcion)(?:$| (?:de|del|principal|arriba|abajo|\d)|:)|desplazamiento|desplazaiento|distancia|kilomet|salida|servicio base|permiso|guardamuebles|plataforma elevadora|oruga|seguro|mano de obra|dietas?|peajes?|portes?|precio por|tasa|suplemento|descuento|abono|senal\b|grua\b|(?:segundo )?(?:vehiculo|furgon|furgoneta|camion) adicional|personal (?:para|adicional|de)\b|operarios?\b|mozos?\b|horas? (?:adicional|extra))/;
+  function norm(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function sing(t) { return (t.slice(-2) === 'es' && t.length > 4 && !/(che|ble|te|que|pe)s$/.test(t)) ? t.slice(0, -2) : ((t.slice(-1) === 's' && t.length > 3) ? t.slice(0, -1) : t); }
+  function toks(c) { return c.replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9+ ]/g, ' ').split(/\s+/).filter(function (t) { return t && VACIAS.indexOf(' ' + t + ' ') < 0; }).map(function (t) { t = sing(t); return SINONIMOS[t] || t; }); }
+  var IDX = {}, LISTA = [];
+  Object.keys(TABLA).forEach(function (k) { var ts = toks(norm(k)); IDX[norm(k)] = k; LISTA.push({ k: k, t: ts, s: ts.join(' '), v: peso(TABLA[k]) }); });
+  function peso(a) { return a[0] + a[1] + a[3] * (a[4] ? 16 : 10); }
+  LISTA.sort(function (a, b) { return a.v - b.v; });
+  var MEDIO = [5, 3, 1, 1, 0];
+  function puertas(n) { var m = Math.max(1, Math.ceil(n / 2)); return m <= 3 ? TABLA[['Armario 1 módulo', 'Armario 2 módulos', 'Armario 3 módulos'][m - 1]] : [14 * m, 16 * m, 2, m + 0.5, 0]; }
+  // el artículo de la tabla que toca a una línea: { a: [..5], como, base }
+  function buscar(concepto) {
+    var c = norm(concepto); if (!c) return null;
+    var tam = /\bgrandes?\b|\bgran\b|xl\b/.test(c) ? 'grande' : (/pequen|chic[oa]|mini\b|\bbaj[oa]\b/.test(c) ? 'pequeno' : '');
+    var m = /\barmarios?\b/.test(c) ? c.match(/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*(puertas?|modulos?)\b/) : null, n = m ? (NUM[m[1]] || parseInt(m[1], 10) || 0) : 0;
+    if (n > 0) return { a: n === 1 && /puerta/.test(m[2]) ? TABLA['Armario 1 puerta'] : puertas(/modulo/.test(m[2]) ? n * 2 : n), como: 'puertas', base: m[0] };
+    var ex = IDX[c] || IDX[norm(String(concepto).replace(/\(.*?\)/g, ' '))]; if (ex) return { a: TABLA[ex], como: /^(cajas\/|bultos|hacer cajas|maleta|bolsa)/i.test(ex) ? 'cajas' : 'tabla', base: ex };
+    if (SERVICIO.test(c)) return { a: [0, 0, 1, 0, 0], como: 'servicio' };
+    if (!/fuerte|perchero|instrumento/.test(c)) {
+      if (/\bhacer\b.*\bcajas?\b|\bcajas?\b.*\bhacer\b|\bembalar\b/.test(c)) return { a: TABLA['Hacer cajas'], como: 'cajas', base: 'hacer la caja y bajarla' };
+      if (/\bcajas?\b|\bbultos?\b|\bmaletas?\b|\bbolsas?\b/.test(c)) return { a: TABLA['Cajas/Maletas (max 15kg)'], como: 'cajas', base: 'caja hecha: tres en cinco minutos' };
+    }
+    var mias = toks(c), i, mejor = null; if (!mias.length) mias = [c];
+    var s = mias.join(' ');
+    for (i = 0; i < LISTA.length; i++) if (LISTA[i].s === s) return { a: conTamano(LISTA[i], tam), como: 'tabla', base: LISTA[i].k };
+    LISTA.forEach(function (x) { if (x.t[0] === mias[0] && x.t.every(function (y) { return mias.indexOf(y) >= 0; }) && (!mejor || x.t.length > mejor.t.length)) mejor = x; });
+    if (mejor) return { a: conTamano(mejor, tam), como: mejor.t.length > 1 ? 'familia' : 'tabla', base: mejor.k };
+    var nor = NORMAL[mias[0]], quien = nor && nor[tam === 'grande' ? 1 : (tam === 'pequeno' ? 2 : 0)];
+    if (nor && (mias.length === 1 || mias[0] === 'cama')) return { a: TABLA[quien], como: 'familia', base: quien };
+    for (var q = 1; q < mias.length; q++) for (i = 0; i < LISTA.length; i++) if (LISTA[i].s === mias[q]) return { a: TABLA[LISTA[i].k], como: 'familia', base: LISTA[i].k };
+    if (nor) return { a: TABLA[quien], como: 'familia', base: quien };
+    var fam = LISTA.filter(function (x) { return x.t[0] === mias[0]; });
+    if (fam.length) { var f = tam === 'grande' ? fam[fam.length - 1] : (tam === 'pequeno' ? fam[0] : fam[Math.max(0, Math.ceil(fam.length * 0.75) - 1)]); return { a: TABLA[f.k], como: 'familia', base: f.k }; }
+    var k = tam === 'grande' ? 2 : 1;
+    return { a: [MEDIO[0] * k, MEDIO[1] * k, k, MEDIO[3], 0], como: 'medio', base: 'tiempo medio' };
+  }
+  function conTamano(x, tam) {
+    if (!tam) return TABLA[x.k];
+    var p = LISTA.filter(function (y) { return y.t[0] === x.t[0] && (tam === 'grande' ? /grande/ : /peque/).test(norm(y.k)) && y.t.length === x.t.length; })[0];
+    return TABLA[(p || x).k];
+  }
+  // la planta que dice un texto («3º izda», «planta 4», «quinto», «bajo»). suelto = la casilla del piso, donde un número pelado vale
+  var ORD = { primer: 1, primero: 1, segundo: 2, tercer: 3, tercero: 3, cuarto: 4, quinto: 5, sexto: 6, septimo: 7, octavo: 8, noveno: 9, decimo: 10 };
+  function planta(txt, suelto) {
+    var c = norm(txt).replace(/[º°ª]/g, 'o ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), m; if (!c) return null;
+    if (suelto && (m = c.match(/^(\d{1,2})(?:\s*(?:o|a|er|do|to|mo|vo|no))?(?:\s*[a-h])?$/)) && +m[1] <= 30) return +m[1];
+    var re = /\b(\d{1,2})\s*(?:o|a|er|do|to|mo|vo|no)?\s+(?:piso|planta|izda|izq|izquierda|dcha|drcha|derecha|centro|ext|int)\b|\b(?:piso|planta)\s+(\d{1,2})\b/g;
+    while ((m = re.exec(c)) !== null) { var n = parseInt(m[1] != null ? m[1] : m[2], 10); if (n <= 30) return n; }
+    if ((m = c.match(/\b(primero?|segundo|tercero?|cuarto|quinto|sexto|septimo|octavo|noveno|decimo)\b/))) return ORD[m[1]];
+    return /\bbajo\b|\blonja\b|\bplanta baja\b/.test(c) ? 0 : null;
+  }
+  // el piso y el ascensor de una ficha: la casilla, si no la dirección, y si no las observaciones («RECOGIDA: ascensor hasta el 7 y dos tramos»)
+  function acceso(f, cual) {
+    f = f || {}; var dir = f['f_' + cual] || '', a = norm(f['asc_' + cual]), x = norm(dir), o = { asc: '', piso: null, hasta: null };
+    var lee = function (s) { return /sin ascensor|no hay ascensor|no tiene ascensor|a mano|por escaleras/.test(s) ? 'no' : (/con ascensor|hay ascensor|tiene ascensor/.test(s) ? 'si' : ''); };
+    o.asc = /^(si|true|1|con ascensor)$/.test(a) ? 'si' : (/^(no|false|0|sin ascensor)$/.test(a) ? 'no' : lee(x));
+    o.piso = planta(f['f_' + cual + '_pta'], true); if (o.piso == null) o.piso = planta(dir);
+    var m = String(f.f_obs || '').match(new RegExp((cual === 'rec' ? 'RECOGIDA' : 'ENTREGA') + '\\s*:?([^/]{0,200})', 'i')); if (!m) return o;
+    var s = norm(m[1]), h = s.match(/ascensor[^,.;)]{0,25}?hasta (?:el |la )?(?:piso |planta )?(\d{1,2})/), t = s.match(/(\d+|un|una|dos|tres|cuatro|cinco)\s+tramos?\s+de\s+escaleras?(?:[^,.;)]{0,25}?\b(?:al|a la|hasta el|hasta la)\s+(?:piso\s+|planta\s+)?(\d{1,2}))?/);
+    if (h) { o.hasta = +h[1]; if (!o.asc) o.asc = 'si'; if (o.piso == null) o.piso = t ? (t[2] ? +t[2] : o.hasta + Math.ceil((NUM[t[1]] || +t[1] || 0) / 2)) : o.hasta; }
+    else { if (!o.asc) o.asc = lee(s); if (o.piso == null) o.piso = planta(s); }
+    return o;
+  }
+  // un viaje del piso al camión y volver (o al revés). acceso: { asc: 'si'|'no'|'', piso: número|null, hasta: piso al que llega el ascensor }
+  function viaje(acceso, pesa) {
+    var x = acceso || {}, p = x.piso, sin = pesa ? 2.8 : 1.5;
+    if (p === 0) return pesa ? 5 : 3;
+    if (x.asc === 'no') return (pesa ? 5 : 3) + sin * (p == null ? 2 : p);
+    if (p == null) p = 3;                                                  // sin el dato: como un tercero con ascensor
+    var sube = x.hasta != null && p > x.hasta ? x.hasta : p;
+    return (pesa ? 5.6 : 3.5) + (pesa ? 0.8 : 0.5) * sube + sin * (p - sube);
+  }
+  var r1 = function (x) { return x < 5 ? Math.round(x * 10) / 10 : Math.round(x); };
+  // los minutos de UNA unidad, contando todo menos la carretera
+  function de(concepto, recogida, entrega) {
+    var b = buscar(concepto); if (!b) return null;
+    var a = b.a, rec = r1(a[0] + a[3] * viaje(recogida, a[4])), ent = r1(a[1] + a[3] * viaje(entrega, a[4]));
+    if (b.como === 'servicio') rec = ent = 0; else if (b.como !== 'cajas') { rec = Math.max(1, Math.round(rec)); ent = Math.max(1, Math.round(ent)); }
+    return { antes: rec, despues: ent, total: Math.round((rec + ent) * 10) / 10, personas: a[2], como: b.como, base: b.base };
+  }
+  // los minutos de una fila guardada. tmm: '1' = puestos a mano (mandan) · 'a' = automáticos (se recalculan) · sin nada = ficha de antes: los
+  //  minutos eran de UNA persona; solo valen si alguien los subió por encima de lo que sale ahora. El 10 lo ponía la app en todo: no vale.
+  function deFila(r, recogida, entrega) {
+    var t = de(r && r.c, recogida, entrega); if (!t || t.como === 'servicio') return t;
+    var x = parseFloat(String((r && r.tm) || '0').replace(',', '.')) || 0, y = 0;
+    if (r.tmm === '1' && x > 0) y = x;
+    else if (r.tmm !== 'a' && t.como !== 'cajas' && x !== 10 && x > Math.max(t.total, de(r.c).total) * t.personas) y = x / t.personas;
+    if (y > 0) { var k = y / t.total; t.antes = Math.round(t.antes * k * 10) / 10; t.despues = Math.round((y - t.antes) * 10) / 10; t.total = Math.round(y * 10) / 10; t.a_mano = true; }
+    return t;
+  }
+  return { TABLA: TABLA, buscar: buscar, viaje: viaje, planta: planta, acceso: acceso, de: de, deFila: deFila, norm: norm, SERVICIO: SERVICIO };
+})();
+/* TIEMPOS-MUEBLES · FIN */
 
-// Tiempos extra por piso (minutos por piso, por viaje)
-var TIEMPO_PISO_SIN_ASCENSOR = 4;  // +4 min por piso sin ascensor
-var TIEMPO_PISO_CON_ASCENSOR = 2;  // +2 min por piso con ascensor
-
-// Tiempos de transporte (ida, en minutos)
+// Tiempos de transporte (ida, en minutos): solo mientras no se sabe el viaje de verdad (window._kmMin)
 var TIEMPOS_TRANSPORTE = {
   'bilbao': 30,        // Dentro de Bilbao
   'vizcaya_cerca': 40, // Barakaldo, Getxo, Basauri...
@@ -5659,85 +5717,19 @@ function PL_LOOKUP(inp){
 //  v732 · UN TIEMPO PARA CADA LÍNEA, Y TIEMPOS REALES (Asier, 25-oct-2026)
 //
 //  «Que los tiempos de la app sean tiempos reales como los que vamos a poner ahora, contando todo».
-//  Antes solo se rellenaban los minutos de lo que estaba en la tabla con el nombre exacto: las cajas,
-//  las mesas de escritorio, el armario de 10 puertas o los corchos se quedaban a cero y el tiempo total
-//  salía corto. Ahora, igual que el servidor (api/catalogo-precios.js · tiempoEstimadoDe):
-//   · tabla: el nombre está en la tabla (también sin tilde, en plural o dentro de un paréntesis)
-//   · puertas: «armario … de 10 puertas» = 5 módulos de 2 puertas (25 + 20 min cada uno)
-//   · cajas: lo medido por Asier (25-oct): caja hecha 1,7 min (tres en cinco minutos); hacerla, 8 más bajarla (9,7)
-//   · familia: «mesa de escritorio» → escritorio; «mesa de reuniones» → la media alta de las mesas
-//   · medio: lo que no se parece a nada lleva el tiempo medio de la tabla
-//  Y el total se corrige con lo que tarda DE VERDAD la cuadrilla: el factor medido en los partes
-//  firmados, que el servidor deja en config/tiempos_reales (plan-hora.contrastarConLaRealidad).
+//  v779 · la tabla y la cuenta son TiemposMuebles, el mismo trozo que lleva el servidor. Los minutos son de reloj, por unidad y con la gente
+//  que pide el mueble, y cuentan el piso y el ascensor de la recogida y de la entrega de ESTA ficha: si se cambian, cambian los minutos.
+//  Lo que alguien escribe a mano (data-mano) no se toca. El total se corrige con lo que tarda DE VERDAD la cuadrilla: el factor medido en
+//  los partes firmados, que el servidor deja en config/tiempos_reales (plan-hora.contrastarConLaRealidad).
 // ═══════════════════════════════════════════════════════════════════════════
-var _TT_NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
-var _TT_VACIAS = { de:1, del:1, la:1, el:1, los:1, las:1, un:1, una:1, unos:1, unas:1, con:1, sin:1, para:1, y:1, o:1, en:1, al:1, a:1, grande:1, grandes:1, pequeno:1, pequena:1, pequenos:1, pequenas:1, mediano:1, mediana:1, medianos:1, medianas:1, duda:1, destino:1 };
-function _ttNorm(t){ return String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
-function _ttToks(c){ return c.replace(/\(.*?\)/g,' ').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(function(t){ return t && !_TT_VACIAS[t]; }); }
-function _ttSing(t){ t=String(t||''); return (t.slice(-2)==='es' && t.length>4) ? t.slice(0,-2) : ((t.slice(-1)==='s' && t.length>3) ? t.slice(0,-1) : t); }
-var _TT_IDX=null, _TT_MEDIO=null;
-function _ttIdx(){
-  if(_TT_IDX) return _TT_IDX;
-  _TT_IDX={}; var tot=[], ant=[], des=[];
-  Object.keys(TIEMPOS_BASE).forEach(function(k){ var p=TIEMPOS_BASE[k]; _TT_IDX[_ttNorm(k)]=p; if(p[0]+p[1]>0){ ant.push(p[0]); des.push(p[1]); } });
-  function med(a){ var s=a.slice().sort(function(x,y){return x-y;}); var n=s.length; return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0; }
-  _TT_MEDIO={ antes: Math.round(med(ant)), despues: Math.round(med(des)) };
-  return _TT_IDX;
+function _ttAccesos(){
+  var v=function(id){ var e=document.getElementById(id); return e?String(e.value||''):''; }, a=function(id){ var e=document.getElementById(id); return e?(e.getAttribute('data-val')||''):''; };
+  var f={ f_rec:v('f_rec'), f_rec_pta:v('f_rec_pta'), asc_rec:a('asc_rec'), f_ent:v('f_ent'), f_ent_pta:v('f_ent_pta'), asc_ent:a('asc_ent'), f_obs:v('f_obs') };
+  return { rec:TiemposMuebles.acceso(f,'rec'), ent:TiemposMuebles.acceso(f,'ent') };
 }
-// v777 · LA DESCARGA TAMBIÉN CUENTA (igual que el servidor, api/catalogo-precios.js · _conDescarga). El 1,7 de la caja era solo
-//  cogerla y bajarla; descargarla valía cero. Descargar son dos tercios de cargar; lo que se monta en destino se queda como estaba.
-var _RE_TT_SERVICIO=/^(desplazamiento|desplazaiento|distancia|salida|servicio base|permiso|guardamuebles|plataforma elevadora|oruga|seguro|mano de obra|dietas?|peajes?|portes?|precio por|tasa|suplemento|descuento|abono|senal\b|(?:segundo )?(?:vehiculo|furgon|furgoneta|camion) adicional|personal (?:para|adicional|de)\b|operarios?\b|mozos?\b|horas? (?:adicional|extra))/;
-function tiempoEstimadoApp(concepto){
-  var t=_ttSinDescarga(concepto);
-  if(!t) return null;
-  if(_RE_TT_SERVICIO.test(_ttNorm(concepto)) && t.como!=='tabla') return { antes:0, despues:0, total:0, como:'servicio' };
-  if(!(t.antes>0) || t.despues>0) return t;
-  var d=(t.antes===1.7||t.antes===9.7)?1.1:Math.max(2,Math.round(t.antes*2/3));
-  return { antes:t.antes, despues:d, descarga:d, total:Math.round((t.antes+d)*10)/10, como:t.como };
-}
-// las fichas de antes llevan escrito el minuto automático viejo: se pone el de ahora; lo que alguien puso a mano se respeta
-// v778 · «y esto por qué pone 10 minutos» (7063): los minutos se rellenaban con la PRIMERA LETRA («N» de Nevera → el tiempo medio, 10) y ya
-//  no cambiaban. Un número que es el de la primera letra, o un cero, tampoco lo puso nadie.
-function _ttAlDia(concepto,tm){
-  var v=_ttSinDescarga(concepto), n=tiempoEstimadoApp(concepto), x=parseFloat(String(tm).replace(',','.'))||0;
-  if(!v||!n) return tm;
-  var l=String(concepto).trim().charAt(0), l1=_ttSinDescarga(l), l2=tiempoEstimadoApp(l);
-  var auto=[0, v.total, l1?l1.total:0, l2?l2.total:0].some(function(a){ return Math.abs(x-a)<0.05; });
-  return auto ? (n.total>0?n.total:'') : tm;
-}
-// → { antes, despues, total, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio' }
-function _ttSinDescarga(concepto){
-  var idx=_ttIdx(), c=_ttNorm(concepto);
-  if(!c) return null;
-  var tam=/\bgrande|\bgran\b|xl\b|\bl\b/.test(c)?'grande':(/pequen|chic[oa]|mini\b|\bbajo\b|\bbaja\b/.test(c)?'pequeno':'');
-  var mP=/\barmarios?\b/.test(c)?c.match(/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s*puertas?\b/):null;
-  if(mP){ var nP=/^\d+$/.test(mP[1])?parseInt(mP[1],10):(_TT_NUM[mP[1]]||0); if(nP>0){ var mod=Math.max(1,Math.ceil(nP/2)); return { antes:25*mod, despues:20*mod, total:45*mod, como:'puertas' }; } }
-  var ex=idx[c]||idx[c.slice(-1)==='s'?c.slice(0,-1):c+'s'];
-  if(!ex){ var sp=_ttNorm(String(concepto).replace(/\(.*?\)/g,' ')); ex=idx[sp]||idx[sp.slice(-1)==='s'?sp.slice(0,-1):sp+'s']; }
-  if(ex) return { antes:ex[0], despues:ex[1], total:ex[0]+ex[1], como:'tabla' };
-  // v733 · medido por Asier (25-oct): hacer una caja ocho minutos más bajarla; coger y bajar las ya hechas, tres en cinco minutos
-  if(/\bhacer\b.*\bcajas?\b|\bcajas?\b.*\bhacer\b|\bembalar\b/.test(c)) return { antes:9.7, despues:0, total:9.7, como:'cajas' };
-  if(/\bcajas?\b|\bbultos?\b|\bmaletas?\b/.test(c)) return { antes:1.7, despues:0, total:1.7, como:'cajas' };
-  var toks=_ttToks(c), ks=Object.keys(idx), i, k;
-  if(toks.length){
-    // v778 · «Armario 1 módulo cocina» es un «Armario 1 módulo»: todas las palabras de la entrada están en la línea
-    var mias=toks.map(_ttSing), mk=null, mn=1;
-    ks.forEach(function(kn){ var ts=_ttToks(kn).map(_ttSing); if(ts.length>mn && ts[0]===mias[0] && ts.every(function(x){ return mias.indexOf(x)>=0; })){ mk=kn; mn=ts.length; } });
-    if(mk) return { antes:idx[mk][0], despues:idx[mk][1], total:idx[mk][0]+idx[mk][1], como:'familia' };
-    for(i=1;i<toks.length;i++){ var st=_ttSing(toks[i]); for(var q=0;q<ks.length;q++){ k=ks[q]; if(k===toks[i]||k===st||_ttSing(k)===st) return { antes:idx[k][0], despues:idx[k][1], total:idx[k][0]+idx[k][1], como:'familia' }; } }
-    var cab=_ttSing(toks[0]), fam=[];
-    ks.forEach(function(kn){ var ts=_ttToks(kn); if(ts.length && _ttSing(ts[0])===cab && idx[kn][0]+idx[kn][1]>0) fam.push(idx[kn]); });
-    if(fam.length){
-      var tot=fam.map(function(p){return p[0]+p[1];}).sort(function(x,y){return x-y;}), el;
-      if(tam==='grande') el=fam.reduce(function(m,p){return p[0]+p[1]>m[0]+m[1]?p:m;},fam[0]);
-      else if(tam==='pequeno') el=fam.reduce(function(m,p){return p[0]+p[1]<m[0]+m[1]?p:m;},fam[0]);
-      else { var medT=tot[Math.min(tot.length-1,Math.max(0,Math.ceil(tot.length*0.75)-1))]; el=null; for(i=0;i<fam.length;i++) if(fam[i][0]+fam[i][1]===medT){ el=fam[i]; break; } el=el||fam[0]; }
-      return { antes:el[0], despues:el[1], total:el[0]+el[1], como:'familia' };
-    }
-  }
-  var kk=tam==='grande'?2:(tam==='pequeno'?0.5:1);
-  return { antes:Math.round(_TT_MEDIO.antes*kk), despues:Math.round(_TT_MEDIO.despues*kk), total:Math.round((_TT_MEDIO.antes+_TT_MEDIO.despues)*kk), como:'medio' };
-}
+// → { antes, despues, total, personas, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio'|'servicio' }
+function tiempoEstimadoApp(concepto, acc){ return TiemposMuebles.de(concepto, acc&&acc.rec, acc&&acc.ent); }
+function _ttEsViaje(c){ return /^\s*desplaza/i.test(String(c||'')); }
 // el factor medido en los partes firmados (lo deja el servidor en config/tiempos_reales); 1 = todavía no medido
 window._tiemposReales = null;
 function _ttCargarFactor(){
@@ -5753,11 +5745,8 @@ function _ttFactor(){ var d=window._tiemposReales; return (d && d.factor>0) ? d.
 function TL_LOOKUP(inp){
   var row=inp.closest('.cr'); if(!row) return;
   var tInp=row.querySelector('.tiempo-input'); if(!tInp) return;
-  if(tInp.value && tInp.getAttribute('data-auto')!=='1') return;   // v778 · lo puesto a mano no se toca; lo automático sigue al nombre
-  var name=inp.value.trim();
-  var t=tiempoEstimadoApp(name);   // v732: todo lleva su tiempo · v777: con la descarga
-  tInp.value=(t && t.total>0)?t.total:''; // tiempo total por unidad
-  tInp.setAttribute('data-auto','1');
+  if(tInp.value && tInp.getAttribute('data-mano')==='1') return;   // v778 · lo puesto a mano no se toca; lo automático sigue al nombre
+  tInp.value=''; tInp.setAttribute('data-auto','1');   // v779 · los minutos los pone CT(), con el piso y el ascensor de la ficha
   CT();
 }
 
@@ -6056,7 +6045,8 @@ function chk2p(inp){
 function AR(c,z,u,p,d,tm,tam,tmm){   // tmm: '1' = minutos puestos a mano (v778)
   if (!window._presupuestoLoading) window._rowsTocadasTs = Date.now(); // v648
   c=c||''; z=z||'Salón'; u=u||''; p=p||''; d=d||''; tm=tm||''; tam=tam||'Estándar';
-  if(c && tm && tmm!=='1') tm=_ttAlDia(c,tm);   // v777 · v778
+  // v779 · lo automático se vuelve a calcular en CT(); de una ficha de antes solo vale lo que alguien subió a mano
+  if(c && tm && tmm!=='1'){ if(_ttEsViaje(c)){ if(tmm!=='a') tm=''; } else { var _tv=TiemposMuebles.deFila({c:c,tm:tm,tmm:tmm}); if(_tv && _tv.a_mano){ tm=_tv.total; tmm='1'; } else tm=''; } }
   var ph=document.getElementById('rph');
   if(ph) ph.parentNode.removeChild(ph);
   rid++;
@@ -6070,19 +6060,12 @@ function AR(c,z,u,p,d,tm,tam,tmm){   // tmm: '1' = minutos puestos a mano (v778)
     +'<input type="number" min="0" step="0.01" placeholder="0,00" value="'+p+'" oninput="CA()">'
     +'<input type="number" class="col-dto" min="0" max="100" step="1" placeholder="0" value="'+d+'" oninput="CA()">'
     +'<div class="ctot" id="t'+id+'">—</div>'
-    +'<div class="col-tiempo" style="min-width:0;text-align:center"><input type="number" min="0" step="0.1" placeholder="0" value="'+tm+'" title="Minutos por unidad, de una persona: cargar, descargar y montar" class="tiempo-input col-tiempo" oninput="this.setAttribute(\'data-auto\',\'\');this.setAttribute(\'data-mano\',this.value?\'1\':\'\');CT()" style="width:100%;box-sizing:border-box;text-align:center;font-size:11px;color:#1B4F8A;font-weight:700"><span class="tm-linea" style="display:block;font-size:9px;line-height:1.2;color:#5A6B7B"></span></div>'
+    +'<div class="col-tiempo" style="min-width:0;text-align:center"><input type="number" min="0" step="0.1" placeholder="0" value="'+tm+'" title="Minutos por unidad, con la gente que hace falta y contando los pisos: recoger, bajar, cargar, descargar, subir y montar" class="tiempo-input col-tiempo" oninput="this.setAttribute(\'data-auto\',\'\');this.setAttribute(\'data-mano\',this.value?\'1\':\'\');CT()" onblur="setTimeout(CT,0)" style="width:100%;box-sizing:border-box;text-align:center;font-size:11px;color:#1B4F8A;font-weight:700"><span class="tm-linea" style="display:block;white-space:pre-line;font-size:9px;line-height:1.2;color:#5A6B7B"></span></div>'
     +'<button class="bdel" onclick="DR('+id+')" title="Eliminar">✕</button>';
   document.getElementById('tb').appendChild(div);
   div.querySelector('input[list]').focus();
-  if(c && !tm){
-    // v732 · todo lleva su tiempo: la tabla, o el tiempo medio (puertas, cajas, familia, media) si no está
-    var t=tiempoEstimadoApp(c);
-    if(t && t.total>0) div.querySelector('.tiempo-input').value=t.total;
-  }
   // v778 · ¿automático o a mano?
-  var _tI=div.querySelector('.tiempo-input'), _tE=c?tiempoEstimadoApp(c):null;
-  if(tmm==='1') _tI.setAttribute('data-mano','1');
-  else if(_tI.value && _tE && Math.abs(parseFloat(_tI.value)-_tE.total)<0.05) _tI.setAttribute('data-auto','1');
+  div.querySelector('.tiempo-input').setAttribute(tmm==='1'&&tm?'data-mano':'data-auto','1');
   CA(); CT();
   // v448 · CADA CANAPÉ, SU TAPA — también cuando la fila entra por código (catálogo,
   // botones, dictado). Al teclear ya salta por oninput; al abrir ficha guardada,
@@ -6340,7 +6323,7 @@ function GD(){
     var se=rows[i].querySelector("select");
     var ti=rows[i].querySelector(".tiempo-input");
     var tamSel=rows[i].querySelector(".tamano-badge");
-    data.rows.push({...(ti&&ti.getAttribute("data-mano")==="1"?{tmm:"1"}:{}),c:ci?ci.value:"",z:"",u:ns[0]?ns[0].value:"",p:ns[1]?ns[1].value:"",d:ns[2]?ns[2].value:"",tm:ti?ti.value:"",tam:tamSel?tamSel.getAttribute("data-tam")||"Estándar":"Estándar"});
+    data.rows.push({...(ti&&ti.value?{tmm:ti.getAttribute("data-mano")==="1"?"1":"a"}:{}),c:ci?ci.value:"",z:"",u:ns[0]?ns[0].value:"",p:ns[1]?ns[1].value:"",d:ns[2]?ns[2].value:"",tm:ti?ti.value:"",tam:tamSel?tamSel.getAttribute("data-tam")||"Estándar":"Estándar"});
   }
   var _uiInt=[].slice.call(document.querySelectorAll('.ui-interno'));
   var _uiSav=_uiInt.map(function(e){var stx={e:e,h:e.innerHTML,d:e.style.display};e.innerHTML='';e.style.display='none';return stx;});
@@ -6897,7 +6880,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v778';
+var APP_VERSION = 'v779';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -8269,7 +8252,7 @@ function collectFormData() {
         p: inputs[2]?.value || '',
         d: inputs[3]?.value || '',
         tm: tiempoEl ? tiempoEl.value || '' : '',
-        ...(tiempoEl && tiempoEl.getAttribute('data-mano') === '1' ? { tmm: '1' } : {}),   // v778 · minutos puestos a mano
+        ...(tiempoEl && tiempoEl.value ? { tmm: tiempoEl.getAttribute('data-mano') === '1' ? '1' : 'a' } : {}),   // v778 · v779 · '1' = minutos puestos a mano · 'a' = automáticos
         tam: tamBadge ? tamBadge.getAttribute('data-tam') || 'Estándar' : 'Estándar',
         dp: cr.getAttribute('data-2p') || '',            // v393: va entre DOS (10 o 30 %)
         dpb: cr.getAttribute('data-2pbase') || ''         // v393: precio de tabla antes del recargo
@@ -16412,7 +16395,9 @@ window._pintarDistanciaYKm = pintarDistanciaYKm;
           // al encender o apagar la casilla sin volver a preguntar la ruta.
           window._kmRutaBase = parseFloat(km);
           window._kmTiempoStr = tiempoStr;
+          window._kmMin = Math.max(1, Math.round(ruta.duracion / 60 * 1.15));   // v779 · en furgoneta, un 15 % más que en coche (igual que el servidor)
           pintarDistanciaYKm();
+          try { CT(); } catch (e) {}   // v779 · el viaje, en la línea del desplazamiento y en el total
 
           // v401: enseñar QUÉ sitios ha cogido el mapa. Con el pueblo suelto suele acertar,
           // pero si se equivoca hay que verlo ANTES de mandar el presupuesto.
