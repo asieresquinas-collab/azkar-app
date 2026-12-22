@@ -5640,6 +5640,7 @@ var PAKS = {
 // ── Price lookup ──────────────────────────────────────────────
 function PL_LOOKUP(inp){
   var row=inp.closest('.cr'); if(!row) return;
+  TL_LOOKUP(inp);   // v778 · los minutos, siempre: antes solo si aún no había precio
   var priceInp=row.querySelectorAll('input[type=number]')[1];
   if(!priceInp||priceInp.value) return;
   var name=inp.value.trim(), price=null;
@@ -5653,8 +5654,6 @@ function PL_LOOKUP(inp){
     if(found) price=found.precio;
   }
   if(price!==null){priceInp.value=price; CA();}
-  // Auto-rellenar tiempo
-  TL_LOOKUP(inp);
 }
 // ═══════════════════════════════════════════════════════════════════════════
 //  v732 · UN TIEMPO PARA CADA LÍNEA, Y TIEMPOS REALES (Asier, 25-oct-2026)
@@ -5696,10 +5695,15 @@ function tiempoEstimadoApp(concepto){
   var d=(t.antes===1.7||t.antes===9.7)?1.1:Math.max(2,Math.round(t.antes*2/3));
   return { antes:t.antes, despues:d, descarga:d, total:Math.round((t.antes+d)*10)/10, como:t.como };
 }
-// las fichas de antes llevan escrito el minuto automático viejo (sin descarga): se pone el de ahora; lo que alguien puso a mano se respeta
+// las fichas de antes llevan escrito el minuto automático viejo: se pone el de ahora; lo que alguien puso a mano se respeta
+// v778 · «y esto por qué pone 10 minutos» (7063): los minutos se rellenaban con la PRIMERA LETRA («N» de Nevera → el tiempo medio, 10) y ya
+//  no cambiaban. Un número que es el de la primera letra, o un cero, tampoco lo puso nadie.
 function _ttAlDia(concepto,tm){
-  var v=_ttSinDescarga(concepto), n=tiempoEstimadoApp(concepto);
-  return (v && n && n.total>v.total && Math.abs(parseFloat(tm)-v.total)<0.05) ? n.total : tm;
+  var v=_ttSinDescarga(concepto), n=tiempoEstimadoApp(concepto), x=parseFloat(String(tm).replace(',','.'))||0;
+  if(!v||!n) return tm;
+  var l=String(concepto).trim().charAt(0), l1=_ttSinDescarga(l), l2=tiempoEstimadoApp(l);
+  var auto=[0, v.total, l1?l1.total:0, l2?l2.total:0].some(function(a){ return Math.abs(x-a)<0.05; });
+  return auto ? (n.total>0?n.total:'') : tm;
 }
 // → { antes, despues, total, como: 'tabla'|'puertas'|'cajas'|'familia'|'medio' }
 function _ttSinDescarga(concepto){
@@ -5716,6 +5720,10 @@ function _ttSinDescarga(concepto){
   if(/\bcajas?\b|\bbultos?\b|\bmaletas?\b/.test(c)) return { antes:1.7, despues:0, total:1.7, como:'cajas' };
   var toks=_ttToks(c), ks=Object.keys(idx), i, k;
   if(toks.length){
+    // v778 · «Armario 1 módulo cocina» es un «Armario 1 módulo»: todas las palabras de la entrada están en la línea
+    var mias=toks.map(_ttSing), mk=null, mn=1;
+    ks.forEach(function(kn){ var ts=_ttToks(kn).map(_ttSing); if(ts.length>mn && ts[0]===mias[0] && ts.every(function(x){ return mias.indexOf(x)>=0; })){ mk=kn; mn=ts.length; } });
+    if(mk) return { antes:idx[mk][0], despues:idx[mk][1], total:idx[mk][0]+idx[mk][1], como:'familia' };
     for(i=1;i<toks.length;i++){ var st=_ttSing(toks[i]); for(var q=0;q<ks.length;q++){ k=ks[q]; if(k===toks[i]||k===st||_ttSing(k)===st) return { antes:idx[k][0], despues:idx[k][1], total:idx[k][0]+idx[k][1], como:'familia' }; } }
     var cab=_ttSing(toks[0]), fam=[];
     ks.forEach(function(kn){ var ts=_ttToks(kn); if(ts.length && _ttSing(ts[0])===cab && idx[kn][0]+idx[kn][1]>0) fam.push(idx[kn]); });
@@ -5744,13 +5752,13 @@ function _ttFactor(){ var d=window._tiemposReales; return (d && d.factor>0) ? d.
 // ── Buscar tiempo estimado del artículo ──────────────────────
 function TL_LOOKUP(inp){
   var row=inp.closest('.cr'); if(!row) return;
-  var tInp=row.querySelector('.tiempo-input'); if(!tInp||tInp.value) return;
+  var tInp=row.querySelector('.tiempo-input'); if(!tInp) return;
+  if(tInp.value && tInp.getAttribute('data-auto')!=='1') return;   // v778 · lo puesto a mano no se toca; lo automático sigue al nombre
   var name=inp.value.trim();
   var t=tiempoEstimadoApp(name);   // v732: todo lleva su tiempo · v777: con la descarga
-  if(t && t.total>0){
-    tInp.value=t.total; // desmontaje + montaje = tiempo total por unidad
-    CT();
-  }
+  tInp.value=(t && t.total>0)?t.total:''; // tiempo total por unidad
+  tInp.setAttribute('data-auto','1');
+  CT();
 }
 
 // ── Override AR() con price-lookup ────────
@@ -6045,10 +6053,10 @@ function chk2p(inp){
   else if(row.getAttribute('data-2p')) quita2p(row);
 }
 
-function AR(c,z,u,p,d,tm,tam){
+function AR(c,z,u,p,d,tm,tam,tmm){   // tmm: '1' = minutos puestos a mano (v778)
   if (!window._presupuestoLoading) window._rowsTocadasTs = Date.now(); // v648
   c=c||''; z=z||'Salón'; u=u||''; p=p||''; d=d||''; tm=tm||''; tam=tam||'Estándar';
-  if(c && tm) tm=_ttAlDia(c,tm);   // v777
+  if(c && tm && tmm!=='1') tm=_ttAlDia(c,tm);   // v777 · v778
   var ph=document.getElementById('rph');
   if(ph) ph.parentNode.removeChild(ph);
   rid++;
@@ -6062,7 +6070,7 @@ function AR(c,z,u,p,d,tm,tam){
     +'<input type="number" min="0" step="0.01" placeholder="0,00" value="'+p+'" oninput="CA()">'
     +'<input type="number" class="col-dto" min="0" max="100" step="1" placeholder="0" value="'+d+'" oninput="CA()">'
     +'<div class="ctot" id="t'+id+'">—</div>'
-    +'<div class="col-tiempo" style="min-width:0;text-align:center"><input type="number" min="0" step="0.1" placeholder="0" value="'+tm+'" title="Minutos por unidad, de una persona: cargar, descargar y montar" class="tiempo-input col-tiempo" oninput="CT()" style="width:100%;box-sizing:border-box;text-align:center;font-size:11px;color:#1B4F8A;font-weight:700"><span class="tm-linea" style="display:block;font-size:9px;line-height:1.2;color:#5A6B7B"></span></div>'
+    +'<div class="col-tiempo" style="min-width:0;text-align:center"><input type="number" min="0" step="0.1" placeholder="0" value="'+tm+'" title="Minutos por unidad, de una persona: cargar, descargar y montar" class="tiempo-input col-tiempo" oninput="this.setAttribute(\'data-auto\',\'\');this.setAttribute(\'data-mano\',this.value?\'1\':\'\');CT()" style="width:100%;box-sizing:border-box;text-align:center;font-size:11px;color:#1B4F8A;font-weight:700"><span class="tm-linea" style="display:block;font-size:9px;line-height:1.2;color:#5A6B7B"></span></div>'
     +'<button class="bdel" onclick="DR('+id+')" title="Eliminar">✕</button>';
   document.getElementById('tb').appendChild(div);
   div.querySelector('input[list]').focus();
@@ -6071,6 +6079,10 @@ function AR(c,z,u,p,d,tm,tam){
     var t=tiempoEstimadoApp(c);
     if(t && t.total>0) div.querySelector('.tiempo-input').value=t.total;
   }
+  // v778 · ¿automático o a mano?
+  var _tI=div.querySelector('.tiempo-input'), _tE=c?tiempoEstimadoApp(c):null;
+  if(tmm==='1') _tI.setAttribute('data-mano','1');
+  else if(_tI.value && _tE && Math.abs(parseFloat(_tI.value)-_tE.total)<0.05) _tI.setAttribute('data-auto','1');
   CA(); CT();
   // v448 · CADA CANAPÉ, SU TAPA — también cuando la fila entra por código (catálogo,
   // botones, dictado). Al teclear ya salta por oninput; al abrir ficha guardada,
@@ -6328,7 +6340,7 @@ function GD(){
     var se=rows[i].querySelector("select");
     var ti=rows[i].querySelector(".tiempo-input");
     var tamSel=rows[i].querySelector(".tamano-badge");
-    data.rows.push({c:ci?ci.value:"",z:"",u:ns[0]?ns[0].value:"",p:ns[1]?ns[1].value:"",d:ns[2]?ns[2].value:"",tm:ti?ti.value:"",tam:tamSel?tamSel.getAttribute("data-tam")||"Estándar":"Estándar"});
+    data.rows.push({...(ti&&ti.getAttribute("data-mano")==="1"?{tmm:"1"}:{}),c:ci?ci.value:"",z:"",u:ns[0]?ns[0].value:"",p:ns[1]?ns[1].value:"",d:ns[2]?ns[2].value:"",tm:ti?ti.value:"",tam:tamSel?tamSel.getAttribute("data-tam")||"Estándar":"Estándar"});
   }
   var _uiInt=[].slice.call(document.querySelectorAll('.ui-interno'));
   var _uiSav=_uiInt.map(function(e){var stx={e:e,h:e.innerHTML,d:e.style.display};e.innerHTML='';e.style.display='none';return stx;});
@@ -6391,7 +6403,7 @@ function LD(){
             if(_salGuardada===null && r.p!=='' && r.p!=null) _salGuardada=r.p;
             if(_salNombre===null && (r.c==='Salida' || String(r.c||'').indexOf('Servicio base')===0)) _salNombre=r.c;   // v445: la ficha conserva SU nombre
             continue; }
-          AR(r.c,r.z,r.u,r.p,r.d,r.tm||'',r.tam||'Estándar');}
+          AR(r.c,r.z,r.u,r.p,r.d,r.tm||'',r.tam||'Estándar',r.tmm||'');}
       }
     } finally { window._restaurandoFicha = false; try{ if(window.fcCargarFotos) setTimeout(window.fcCargarFotos, 300); if(window.gruaRepinta) setTimeout(window.gruaRepinta, 350); if(window.fotosMapaRefrescar) setTimeout(window.fotosMapaRefrescar, 900); if(window.rutaSoloParaElMapa) setTimeout(window.rutaSoloParaElMapa, 1400); }catch(e){} }
     // v401/v408: se le pasa la Salida guardada; si la ficha es de antes del cambio, la
@@ -6885,7 +6897,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v777';
+var APP_VERSION = 'v778';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -8257,6 +8269,7 @@ function collectFormData() {
         p: inputs[2]?.value || '',
         d: inputs[3]?.value || '',
         tm: tiempoEl ? tiempoEl.value || '' : '',
+        ...(tiempoEl && tiempoEl.getAttribute('data-mano') === '1' ? { tmm: '1' } : {}),   // v778 · minutos puestos a mano
         tam: tamBadge ? tamBadge.getAttribute('data-tam') || 'Estándar' : 'Estándar',
         dp: cr.getAttribute('data-2p') || '',            // v393: va entre DOS (10 o 30 %)
         dpb: cr.getAttribute('data-2pbase') || ''         // v393: precio de tabla antes del recargo
@@ -8405,7 +8418,7 @@ function restoreFormData(data) {
           return;
         }
         window._dp2pRestore = r.dp || ''; window._dp2pBase = r.dpb || '';
-        AR(r.c, r.z, r.u, r.p, r.d, r.tm || '', r.tam || 'Estándar');
+        AR(r.c, r.z, r.u, r.p, r.d, r.tm || '', r.tam || 'Estándar', r.tmm || '');
         window._dp2pRestore = ''; window._dp2pBase = '';
       });
     } finally { window._restaurandoFicha = false; window._dp2pRestore = ''; window._dp2pBase = ''; }
@@ -11881,7 +11894,7 @@ async function _v236EnsureRowsFromLocal() {
     console.warn('[v236 ESCUDO] DOM vacio pero local tiene ' + local.rows.length + ' rows. Repoblando.');
     if (typeof AR === 'function') {
       local.rows.forEach(function (r) {
-        if (!(r.c === 'Salida' || String(r.c||'').indexOf('Servicio base')===0)) AR(r.c, r.z, r.u, r.p, r.d, r.tm || '', r.tam || 'Estándar');
+        if (!(r.c === 'Salida' || String(r.c||'').indexOf('Servicio base')===0)) AR(r.c, r.z, r.u, r.p, r.d, r.tm || '', r.tam || 'Estándar', r.tmm || '');
       });
     }
     await new Promise(function (resolve) { setTimeout(resolve, 200); });

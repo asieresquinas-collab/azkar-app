@@ -25,7 +25,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 // ── Se saca del index el motor de "entre dos" tal cual, y se ejecuta ──────────
 const ini = html.indexOf('var DOS_PERSONAS =');
-const fin = html.indexOf('function AR(c,z,u,p,d,tm,tam){');
+const fin = html.indexOf('function AR(c,z,u,p,d,tm,tam');
 const motor = html.slice(ini, fin);
 
 // Un DOM de juguete: solo lo que el motor toca.
