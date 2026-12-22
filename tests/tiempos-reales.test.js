@@ -13,7 +13,7 @@ let ok = 0, mal = 0;
 function t(n, x, d) { if (x) { ok++; console.log('  OK  ' + n); } else { mal++; console.log('  ❌  ' + n + (d ? '\n      → ' + d : '')); } }
 const J = JSON.stringify;
 const i = HTML.indexOf('/* TIEMPOS-MUEBLES · INICIO'), j = HTML.indexOf('function TL_LOOKUP(inp)', i);
-const ctx = { console }; ctx.window = ctx;
+const ctx = { console, setInterval: () => 0 }; ctx.window = ctx;
 vm.createContext(ctx); vm.runInContext(HTML.slice(i, j), ctx);
 
 const M = ctx.TiemposMuebles, e = ctx.tiempoEstimadoApp;
@@ -49,6 +49,8 @@ t('C1g · 🛑 al abrir una ficha guardada, el viaje ya sale (a ojo por sus km) 
 const d1 = fila('Desplazamiento (35.5 km)', '36', '1', true); d1.ti.removeAttribute = () => { d1.ti.getAttribute = () => ''; }; FILAS = [d1]; ctx._kmMin = 32; ctx.CT();
 t('C1h · 🛑 un «1» puesto a mano para 36 km no tapa el viaje de verdad', d1.ti.value == 32, String(d1.ti.value));
 const d2 = fila('Desplazamiento (35.5 km)', '36', '50', true); FILAS = [d2]; ctx.CT(); t('C1i · pero 50 a mano (hay atasco) se respeta', d2.ti.value === '50');
+{ const v1 = fila('Impresora grande de suelo (HP)', '1'), v2 = fila('Monitores', '4'); FILAS = [v1, v2]; v1.ti.value = ''; v2.ti.value = ''; ctx.document.hidden = false; const h = ctx._ttRepasaVacios();
+  t('C1j · 🛑 si una línea se queda sin minutos, se calcula sola', h === true && v1.ti.value > 0 && v2.ti.value > 0 && ctx._ttRepasaVacios() === false, v1.ti.value + ' · ' + v2.ti.value); }
 t('C2 · los km de otra ficha no se quedan', /window\._kmMin = 0;/.test(HTML));
 t('C3 · el total del servicio va × el factor de los partes reales, y se dice', /var tiempoTrabajoReal=Math\.ceil\(totalMin\*_fReal\/ops\);/.test(HTML) && /según los partes reales/.test(HTML) && /aún sin partes para corregir/.test(HTML));
 t('C4 · el factor se lee de config/tiempos_reales al conectar la nube', /window\._fb\.doc\(window\._fb\.db,'config','tiempos_reales'\)/.test(HTML) && /try \{ _ttCargarFactor\(\); \} catch \(e\) \{\}/.test(HTML));

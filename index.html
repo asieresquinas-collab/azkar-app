@@ -5755,6 +5755,21 @@ function _viajeAlAbrir(){
       .catch(function(e){ console.warn('[viaje] sin ruta:',e&&e.message); });
   },1200);
 }
+// v781 · ninguna línea se queda sin minutos (6947-C: impresora, monitores y viaje a cero en el móvil). Cada dos segundos, con la ficha a la
+//  vista, si hay una línea con nombre y la casilla vacía se echa la cuenta otra vez. No toca lo puesto a mano ni la casilla en la que se escribe.
+var _ttVacioVisto='';
+function _ttRepasaVacios(){
+  if(document.hidden||window._presupuestoLoading) return false;
+  var rows=document.querySelectorAll('.cr'), faltan=[];
+  for(var i=0;i<rows.length;i++){
+    var ti=rows[i].querySelector('.tiempo-input'), ci=rows[i].querySelector('input[list]'), c=ci?ci.value.trim():'';
+    if(ti&&c&&ti.value===''&&ti!==document.activeElement&&ci!==document.activeElement) faltan.push(i+c);
+  }
+  var firma=faltan.join('|'); if(!firma){ _ttVacioVisto=''; return false; }
+  if(firma===_ttVacioVisto) return false;   // ya se intentó y esa línea no lleva minutos: no se insiste
+  _ttVacioVisto=firma; CT(); return true;
+}
+setInterval(function(){ try{ _ttRepasaVacios(); }catch(e){ console.warn('[tiempos] repaso:',e&&e.message); } },2000);
 // el factor medido en los partes firmados (lo deja el servidor en config/tiempos_reales); 1 = todavía no medido
 window._tiemposReales = null;
 function _ttCargarFactor(){
@@ -6905,7 +6920,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v780';
+var APP_VERSION = 'v781';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -8465,6 +8480,7 @@ function restoreFormData(data) {
     setAscensor('rec', data.asc_rec || '');
     setAscensor('ent', data.asc_ent || '');
   }
+  try { CT(); } catch (e) { console.warn('[tiempos] al abrir:', e && e.message); }   // v781 · ya con su piso y su ascensor
 
   // v132: Cargar mapas Street View si hay direcciones (el .value programático no dispara 'input')
   if (typeof window.loadStreetView === 'function') {
