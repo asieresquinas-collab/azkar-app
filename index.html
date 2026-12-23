@@ -3544,10 +3544,11 @@ function CA(){
     if(cel) cel.textContent=(u&&p)?FM(t):'—';
     base+=t;
   }
-  var iva=base*.21, tot=base+iva, dep=tot*.5;
+  var iva=base*.21, tot=base+iva, dep=(typeof reservaGruaDe==='function' && reservaGruaDe(tot))||tot*.5;   // v782 · con grúa, la reserva puede ser de 45 €
   function SE(id,v){ var e=document.getElementById(id); if(e) e.textContent=v; }
   SE('t_b',base?FM(base):'—'); SE('t_i',iva?FM(iva):'—');
-  SE('t_t',tot?FM(tot):'—'); SE('t_d',dep?FM(dep):'—'); SE('t_s',dep?FM(dep):'—');
+  SE('t_t',tot?FM(tot):'—'); SE('t_d',dep?FM(dep):'—'); SE('t_s',dep?FM(tot-dep):'—');
+  try{ window._totalParaReserva=tot; if(window.pintaReservaGrua) window.pintaReservaGrua(); }catch(eR){}
   SE('c_tot',tot?FM(tot):'—');
   // v188: Mostrar descuento promo en totales
   // v767 · EL DESCUENTO DE LAS LÍNEAS TAMBIÉN SE VE (Asier, 20-dic-2026, presupuesto de Javier 7148): «le he hecho un 10 % en
@@ -3966,7 +3967,7 @@ window._HA = (function () {
     if (ref) bases[ref] = { rows: copia(prevRows || []), creada: prevRows === null };
     return hist.concat([e]).slice(-MAX_ENTRADAS);
   }
-  function campoSeguido(k) { return (/^f_[a-z0-9_]+$/i.test(k) && k !== 'f_ref') || k === '_promoManual' || k === 'asc_rec' || k === 'asc_ent' || k === '_grua'; }
+  function campoSeguido(k) { return (/^f_[a-z0-9_]+$/i.test(k) && k !== 'f_ref') || k === '_promoManual' || k === 'asc_rec' || k === 'asc_ent' || k === '_grua' || k === '_reserva45'; }
   function valor(x) { if (x == null) return ''; if (typeof x === 'object') return ''; return x; }
   function mismo(a, b) { return String(valor(a)).trim() === String(valor(b)).trim(); }
   function camposNuevos(prev, data, info) {
@@ -4117,7 +4118,7 @@ function dejarLaFichaEnBlanco(){
   window._gruaEncendioClausula = false;   // v420: y quién la encendió
   try { soltarTarifaKm(); } catch (e) {}   // v423: la ficha nueva cobra a la tarifa de hoy
   // v420: al limpiar, la ficha deja de ser de grúa (si no, la siguiente nacía con la grúa puesta)
-  window._gruaTipo = '';
+  window._gruaTipo = ''; window._reserva45 = false;   // v782
   try { if (window.gruaRepinta) setTimeout(window.gruaRepinta, 60); } catch (e) {}
   if (typeof updatePlataformaUI === 'function') updatePlataformaUI(false);
   if (typeof updateOrugaUI === 'function') updateOrugaUI(false);
@@ -6333,7 +6334,7 @@ function GD(){
   var ascE=document.getElementById('asc_ent');if(ascE)data.asc_ent=ascE.getAttribute('data-val')||'';
   // v199: Guardar estado promo manual
   data._promoManual=!!window._promoManual;
-  data._salidaNueva=!!window._salidaNueva; data._grua=window._gruaTipo||'';   /* v417 */   // v404
+  data._salidaNueva=!!window._salidaNueva; data._grua=window._gruaTipo||''; data._reserva45=!!(window._gruaTipo&&window._reserva45);   /* v417 · v782 */   // v404
   // v433 · LA DIRECCIÓN, EN DOS CAMPOS. Asier: «que pueda llegar a la calle y el número
   // siempre; lo demás que se ponga en un apartado diferente que está al lado, así no
   // tenemos ese problema». En la ficha se guarda la dirección ENTERA (que es lo que ven
@@ -6432,7 +6433,7 @@ function LD(){
     // v401/v408: se le pasa la Salida guardada; si la ficha es de antes del cambio, la
     // propia AR_SALIDA se encarga de que no se le ponga la de hoy.
     window._salidaNueva = !!data._salidaNueva;
-    window._gruaTipo = data._grua || '';        // v417: la grúa se apunta en la ficha, no en el nombre de la línea
+    window._gruaTipo = data._grua || ''; window._reserva45 = data._reserva45 === true;        // v782 · v417: la grúa se apunta en la ficha, no en el nombre de la línea
     window._ultimaRuta = null;                 // v454: la ruta del cliente anterior no vale para esta ficha
     window._rutaEntera = null;                 // v516: ni el recorrido entero de sus paradas
     try { if (window.limpiarPisos) window.limpiarPisos(); } catch (e) {}   // v493: ni su PISO
@@ -6920,7 +6921,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v781';
+var APP_VERSION = 'v782';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -8319,7 +8320,7 @@ function collectFormData() {
   data._promoManual = !!window._promoManual;
   // v404: ¿este presupuesto NACIÓ con la salida de 100? Sirve para no tocarle la salida a
   // los de antes aunque un guardado automático se la haya pisado.
-  data._salidaNueva = !!window._salidaNueva; data._grua = window._gruaTipo || '';   /* v417 */
+  data._salidaNueva = !!window._salidaNueva; data._grua = window._gruaTipo || ''; data._reserva45 = !!(window._gruaTipo && window._reserva45);   /* v417 · v782 */
   // v433 · LA DIRECCIÓN, EN DOS CAMPOS. Asier: «que pueda llegar a la calle y el número
   // siempre; lo demás que se ponga en un apartado diferente que está al lado, así no
   // tenemos ese problema». En la ficha se guarda la dirección ENTERA (que es lo que ven
@@ -8460,6 +8461,7 @@ function restoreFormData(data) {
   // HTML (LD) y desde la nube / MIS PRESUPUESTOS (restoreFormData)— y yo solo había puesto
   // la marca de la grúa en la primera. Por eso al abrirlo de la lista volvía a salir azul.
   window._gruaTipo = data._grua || '';
+  window._reserva45 = data._reserva45 === true;   // v782 · y si la reserva es de 45 €
   window._ultimaRuta = null;                   // v454: la ruta del cliente anterior no vale para esta ficha
   window._rutaEntera = null;                   // v516: ni el recorrido entero de sus paradas
   try { if (window.limpiarPisos) window.limpiarPisos(); } catch (e) {}   // v493: ni su PISO
@@ -25013,11 +25015,11 @@ window._ponerVariasAlarmas = function (lista, opc) {
        · UNA sola dirección: donde se pone la grúa.
        · PARTICULAR → 190 € = UNA subida (subir un sofá, por ejemplo).
        · EMPRESA    → 190 € = DOS HORAS, que es el mínimo. La hora de más, 50 €.
-                      Y se le suma el permiso: 90 € con señalización, 50 € sin.
+                      Y se le suma el permiso: 90 € con señalización (110 € en Basauri), 50 € sin.
      ══════════════════════════════════════════════════════════════════════════════ -->
 <script>
 (function () {
-  var GRUA_BASE = 190, GRUA_HORA = 50, PERMISO_SI = 90, PERMISO_NO = 50;
+  var GRUA_BASE = 190, GRUA_HORA = 50, PERMISO_SI = 90, PERMISO_NO = 50, PERMISO_SI_BASAURI = 110;
 
   function filaSalida() { return document.querySelector('[data-fijo="salida"]'); }
   function campos(fila) {
@@ -25088,6 +25090,43 @@ window._ponerVariasAlarmas = function (lista, opc) {
     var av = document.getElementById('grua-aviso');
     if (av) av.style.display = on ? 'block' : 'none';
     contratoGrua(on);   // v766
+    presupuestoGrua(on);   // v782
+  }
+
+  // v782 · y la hoja del PRESUPUESTO, igual que el contrato: si solo se pone la grúa no puede decir «Presupuesto de Mudanza»,
+  // ni «incluye desmontaje y montaje», ni «tu mudanza va cubierta», ni lo de las cajas prestadas. Se tapa, no se borra: al
+  // quitar la grúa vuelve lo de antes. En una mudanza normal (aunque lleve la cláusula de la plataforma) no se toca nada.
+  var _presGruaPuesto = false;
+  function presupuestoGrua(on) {
+    if (!on && !_presGruaPuesto) return;                 // mudanza de siempre: ni se mira
+    try {
+      var pag = document.getElementById('page-presupuesto'), th = pag && pag.querySelector('.th');
+      if (!pag) return;
+      _presGruaPuesto = !!on;
+      var tit = pag.querySelector('.stitle');
+      if (tit) tit.textContent = on ? 'Presupuesto de plataforma elevadora' : 'Presupuesto de Mudanza';
+      for (var e = th && th.previousElementSibling; e; e = e.previousElementSibling) {
+        if (/Qué incluye cada precio|Tu mudanza va cubierta/i.test(String(e.textContent || ''))) _tapa(e, on);
+      }
+      var caj = document.getElementById('nota-cajas-prestadas'), val = document.getElementById('oferta-validez');
+      if (!caj && val && val.parentNode) {               // la frase de las cajas va suelta entre dos saltos: se envuelve una vez
+        var hijos = Array.prototype.slice.call(val.parentNode.childNodes), tramo = [], fuera = false;
+        for (var i = 0; i < hijos.length && !fuera; i++) {
+          tramo.push(hijos[i]);
+          if (hijos[i].nodeName === 'BR') {
+            var t = tramo.map(function (x) { return x.textContent; }).join('');
+            if (/^\s*Cajas \(préstamo/i.test(t)) {
+              caj = document.createElement('span'); caj.id = 'nota-cajas-prestadas';
+              val.parentNode.insertBefore(caj, tramo[0]);
+              tramo.forEach(function (x) { caj.appendChild(x); });
+              fuera = true;
+            }
+            tramo = [];
+          }
+        }
+      }
+      _tapa(caj, on);
+    } catch (e2) {}
   }
 
   // v766 · Asier, 16-dic: «a mí me están alquilando la plataforma elevadora, yo no subo las cosas.
@@ -25201,7 +25240,8 @@ window._ponerVariasAlarmas = function (lista, opc) {
       f.precio.value = String(pv); f.precio.setAttribute('value', String(pv));
       try { if (typeof CA === 'function') CA(); } catch (e) {}
     }
-    window._gruaTipo = '';
+    window._gruaTipo = ''; window._reserva45 = false;   // v782
+    try { if (typeof CA === 'function') CA(); } catch (e) {}
     clausulaContrato(false);                         // v420
     quitaHora();                                     // v421 (solo si sigue a 0 unidades)
     pinta(false);
@@ -25214,6 +25254,88 @@ window._ponerVariasAlarmas = function (lista, opc) {
     try { if (typeof CA === 'function') CA(); } catch (e) {}
     var m = document.getElementById('grua-msg');
     if (m) m.textContent = 'Añadido: ' + concepto + ' (' + precio + ' €).';
+  }
+
+  // ── v782 · LA RESERVA DE 45 € ───────────────────────────────────────────────
+  // Asier, 23-dic-2026 (Patricio, 7142): «lo que voy a hacer es hacerle la reserva con 45 euros. Así, si por lo que
+  // sea no lo dan, no tengo que devolver nada… que tenga un botón… que se descontará del presupuesto en el caso de que
+  // nos den el permiso, y en el caso de que no nos den el permiso, pues será lo que se gestiona».
+  // Son 45 € MÁS IVA (Asier: «no, 45 más IVA»): el cliente paga 54,45 €. Cambia a la vez los totales, la 7ª y la 19.7 del contrato: el
+  // papel no puede pedir el 50 % en un sitio y 45 € en otro. Al quitarlo vuelve letra por letra lo de antes.
+  var RESERVA_GRUA = 54.45, RESERVA_TXT = '45 € más IVA (54,45 €)', _textosDeAntes = {};
+  // SOLO EN BILBAO (Asier, el mismo día): «esto solamente cuando se trabaja en Bilbao»; fuera hay que adelantar la tasa (en Basauri,
+  // más de 60 €) y no suelen negarlo, así que allí sigue el 50 %. Y en Basauri el permiso con señalización son 110 €, no 90.
+  // Devuelve 'bilbao', el pueblo que ponga la dirección, u '' si no lo dice. Es la misma función que en api/dinero-ficha.js.
+  function puebloDe(dir) {
+    var t = String(dir || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), cps = t.match(/\b\d{5}\b/g), m, ult = '';
+    if (cps) { var cp = cps[cps.length - 1]; return /^480(0[1-9]|1[0-5])$/.test(cp) ? 'bilbao' : (/^4897[01]$/.test(cp) ? 'basauri' : 'otro'); }
+    var re = /\b(bilbao|bilbo|basauri|barakaldo|baracaldo|getxo|guecho|algorta|las arenas|areeta|santurtzi|santurce|portugalete|sestao|leioa|lejona|erandio|astrabudua|galdakao|galdacano|usansolo|etxebarri|arrigorriaga|trapagaran|ortuella|abanto|zierbena|ciervana|muskiz|musques|gallarta|sopela|sopelana|berango|urduliz|plentzia|gorliz|barrika|mungia|munguia|derio|zamudio|sondika|loiu|lezama|larrabetzu|durango|abadino|iurreta|elorrio|amorebieta|zornotza|lemoa|igorre|gernika|guernica|bermeo|mundaka|busturia|lekeitio|ondarroa|markina|bakio|balmaseda|zalla|guenes|sodupe|gordexola|alonsotegi|ugao|miraballes|arrankudiaga|orozko|zaratamo|orduna|llodio|laudio|amurrio|vitoria|gasteiz|donostia|san sebastian|eibar|irun|castro urdiales|castro-urdiales|laredo|santander|logrono|pamplona|burgos|madrid|barcelona)\b/g;
+    while ((m = re.exec(t))) {   // un pueblo que es el nombre de la calle («avenida de Bilbao 3», «Gernika kalea 2») no dice dónde está
+      if (/(calle|c\/|avenida|avda\.?|av\.?|carretera|ctra\.?|camino|plaza|paseo)\s*(de\s+)?$/.test(t.slice(0, m.index)) || /^\s*(kalea|etorbidea|bidea|plaza)\b/.test(t.slice(re.lastIndex))) continue;
+      ult = m[1];
+    }
+    return ult === 'bilbo' ? 'bilbao' : ult;
+  }
+  function _puebloGrua() { var e = document.getElementById('f_rec'); return puebloDe(e && e.value); }
+  function _fueraDeBilbao() { var p = _puebloGrua(); return !!p && p !== 'bilbao'; }
+  function precioPermisoSi() { return _puebloGrua() === 'basauri' ? PERMISO_SI_BASAURI : PERMISO_SI; }
+  window.reservaGruaDe = function (tot) { return (esGrua() && window._reserva45 && !_fueraDeBilbao() && tot > RESERVA_GRUA) ? RESERVA_GRUA : 0; };
+  function _cambia(clave, el, on, nuevo) {
+    if (!el) return;
+    if (_textosDeAntes[clave] === undefined) _textosDeAntes[clave] = el.textContent;
+    var t = on ? nuevo(_textosDeAntes[clave]) : _textosDeAntes[clave];
+    if (el.textContent !== t) el.textContent = t;
+  }
+  function _clausula(num) {
+    var l = document.querySelectorAll('#page-contrato .cl');
+    for (var i = 0; i < l.length; i++) { var n = l[i].querySelector('.cln'); if (n && String(n.textContent).trim() === num) return l[i].querySelector('.clx'); }
+    return null;
+  }
+  function _etiqueta(id) { var v = document.getElementById(id); return v && v.parentNode ? v.parentNode.querySelector('.tl') : null; }
+  window.pintaReservaGrua = function () {
+    var on = !!window.reservaGruaDe(window._totalParaReserva || 0), eur = '45 € + IVA', txt = RESERVA_TXT;
+    _cambia('t_d', _etiqueta('t_d'), on, function () { return 'Reserva: gestión del permiso (45 € + IVA)'; });
+    _cambia('t_s', _etiqueta('t_s'), on, function () { return 'Resto, si se concede el permiso'; });
+    _cambia('7', _clausula('7ª'), on, function (t) {
+      return t.replace('50% del presupuesto a la aceptación del contrato. El 50% restante al finalizar el servicio.',
+        txt + ' a la aceptación del contrato, como reserva y para gestionar el permiso municipal. Si el Ayuntamiento concede el permiso, se descuentan del total del presupuesto y el resto se paga al finalizar el servicio.');
+    });
+    _cambia('19.7', _clausula('19.7'), on, function (t) {
+      return t.replace('a) la gestión de la solicitud del permiso, 45 € más IVA;', 'a) la gestión de la solicitud del permiso, ' + txt + ', que son los ya pagados como reserva;')
+        .replace('y gestiona la reserva, su factura y, en su caso, la devolución.', 'y gestiona la reserva y su factura.')
+        .replace('Esas cantidades se descontarán de la señal y se devolverá el resto.', 'Si se concede el permiso, esos 54,45 € se descuentan del total del presupuesto. Si no se concede, no se devuelven, porque pagan la gestión realizada.');
+    });
+    var nota = document.getElementById('reserva45-nota'), fila = document.getElementById('t_s');
+    fila = fila && fila.parentNode;
+    if (on && !nota && fila && fila.parentNode) {
+      nota = document.createElement('div');
+      nota.id = 'reserva45-nota';
+      nota.style.cssText = 'padding:9px 14px;background:#FEF0E7;border-left:4px solid #E85C0D;color:#442;font-size:12px;line-height:1.5';
+      nota.textContent = 'La reserva de ' + txt + ' paga la gestión del permiso municipal. Si el Ayuntamiento lo concede, se descuenta del total. Si no lo concede, no se devuelve y el resto del presupuesto no se cobra (solo las tasas municipales de la solicitud, si las hubiera).';
+      fila.parentNode.insertBefore(nota, fila.nextSibling);
+    }
+    if (nota) { if (on) nota.setAttribute('data-reserva45', '1'); else if (nota.parentNode) nota.parentNode.removeChild(nota); }
+    var p = document.getElementById('grua-p90');
+    if (p) p.textContent = '+ Permiso CON señalización (' + precioPermisoSi() + ' €)';
+    var b = document.getElementById('grua-r45');
+    if (b) {
+      b.style.display = _fueraDeBilbao() ? 'none' : '';
+      b.textContent = window._reserva45 ? '✔ Reserva de ' + eur + ' puesta — pulsa para volver al 50 %' : '💶 Reserva de ' + eur + ' (gestión del permiso, solo Bilbao)';
+      b.style.background = window._reserva45 ? '#1a7a3f' : '#fff';
+      b.style.color = window._reserva45 ? '#fff' : '#1B4F8A';
+      b.style.borderColor = window._reserva45 ? '#1a7a3f' : '#1B4F8A';
+    }
+  };
+  function alternaReserva45() {
+    if (!window._reserva45 && _puebloGrua() !== 'bilbao' && !confirm('La reserva de 45 € + IVA es solo para trabajos en Bilbao, y la dirección no dice el pueblo.\n\n¿Es en Bilbao?')) return;
+    window._reserva45 = !window._reserva45;
+    try { if (typeof CA === 'function') CA(); } catch (e) {}
+    window.pintaReservaGrua();
+    try { if (typeof window.debouncedAutoSave === 'function') window.debouncedAutoSave(); } catch (e) {}
+    var m = document.getElementById('grua-msg');
+    if (m) m.textContent = window._reserva45
+      ? 'Reserva de ' + RESERVA_TXT + ': si dan el permiso se descuenta del total; si no lo dan, no se devuelve. Ya está puesto en los totales y en el contrato. Si ya se lo habías mandado, mándaselo otra vez.'
+      : 'La reserva vuelve a ser el 50 %, también en el contrato.';
   }
 
   // ── Montaje ─────────────────────────────────────────────────────────────────
@@ -25247,6 +25369,7 @@ window._ponerVariasAlarmas = function (lista, opc) {
       + '  <button type="button" class="grua-x" id="grua-hora">+ Hora adicional (50 €)</button>'
       + '  <button type="button" class="grua-x" id="grua-p90">+ Permiso CON señalización (90 €)</button>'
       + '  <button type="button" class="grua-x" id="grua-p50">+ Permiso SIN señalización (50 €)</button>'
+      + '  <button type="button" class="grua-x" id="grua-r45">💶 Reserva de 45 € + IVA (gestión del permiso, solo Bilbao)</button>'
       + '</div>'
       + '<div id="grua-msg"></div>';
     cont.parentNode.insertBefore(caja, cont);
@@ -25279,8 +25402,15 @@ window._ponerVariasAlarmas = function (lista, opc) {
       }
       anade('Grúa hora adicional', GRUA_HORA);
     };
-    document.getElementById('grua-p90').onclick = function () { anade('Permiso CON señalización', PERMISO_SI); };
+    document.getElementById('grua-p90').onclick = function () { anade('Permiso CON señalización', precioPermisoSi()); };
     document.getElementById('grua-p50').onclick = function () { anade('Permiso SIN señalización', PERMISO_NO); };
+    document.getElementById('grua-r45').onclick = alternaReserva45;   // v782
+    ['input', 'change', 'blur'].forEach(function (ev) {               // v782 · si cambia la dirección, cambia el pueblo
+      rec.addEventListener(ev, function () {
+        if (!esGrua()) return;
+        try { if (window._reserva45 && typeof CA === 'function') CA(); window.pintaReservaGrua(); } catch (e) {}
+      });
+    });
 
     // Si se abre una ficha que YA era de grúa, se deja la pantalla como toca.
     pinta(esGrua());
@@ -25289,6 +25419,7 @@ window._ponerVariasAlarmas = function (lista, opc) {
   // que se guardaron sin la cláusula) se enciende también la del contrato.
   window.gruaRepinta = function () {
     try { pinta(esGrua()); if (esGrua()) clausulaContrato(true); } catch (e) {}
+    try { if (window._reserva45 && typeof CA === 'function') CA(); window.pintaReservaGrua(); } catch (e) {}   // v782
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monta);
