@@ -6921,7 +6921,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v782';
+var APP_VERSION = 'v783';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
@@ -25278,8 +25278,34 @@ window._ponerVariasAlarmas = function (lista, opc) {
   }
   function _puebloGrua() { var e = document.getElementById('f_rec'); return puebloDe(e && e.value); }
   function _fueraDeBilbao() { var p = _puebloGrua(); return !!p && p !== 'bilbao'; }
-  function precioPermisoSi() { return _puebloGrua() === 'basauri' ? PERMISO_SI_BASAURI : PERMISO_SI; }
+  // v783 · EL DE BASAURI, SIEMPRE A 110 (Asier, 23-dic-2026: «lo de Basauri siempre a 110 euros»): también en una mudanza, esté Basauri en la
+  // recogida o en la entrega. Con la grúa solo cuenta la dirección donde se pone. El catálogo entero lo pregunta aquí.
+  function precioPermisoSi() {
+    if (_puebloGrua() === 'basauri') return PERMISO_SI_BASAURI;
+    var e = esGrua() ? null : document.getElementById('f_ent');
+    return e && puebloDe(e.value) === 'basauri' ? PERMISO_SI_BASAURI : PERMISO_SI;
+  }
   window.reservaGruaDe = function (tot) { return (esGrua() && window._reserva45 && !_fueraDeBilbao() && tot > RESERVA_GRUA) ? RESERVA_GRUA : 0; };
+  if (typeof PRECIOS_FLAT !== 'undefined') Object.defineProperty(PRECIOS_FLAT, 'Permiso CON señalización', { enumerable: true, configurable: true, get: precioPermisoSi });
+  // Si se cambia la dirección a mano con el permiso ya puesto, la línea cambia con ella. Solo si llevaba el precio de tarifa; al abrir una ficha, nada.
+  var _permisoAntes = null;
+  function permisoSegunDireccion(tipo) {
+    if (tipo === 'focusin') { _permisoAntes = precioPermisoSi(); return; }
+    var hoy = precioPermisoSi(), antes = _permisoAntes, tocadas = 0;
+    if (antes === null || antes === hoy) return;
+    _permisoAntes = hoy;
+    document.querySelectorAll('#tb .cr').forEach(function (r) {
+      var c = r.querySelector('input[list]'), p = r.querySelectorAll('input[type=number]')[1];
+      if (c && p && /^permiso con señalizaci[oó]n$/i.test(c.value.trim()) && parseFloat(p.value) === antes) { p.value = hoy; tocadas++; }
+    });
+    if (!tocadas) return;
+    window._rowsTocadasTs = Date.now();
+    if (typeof CA === 'function') CA();
+    if (typeof showSyncStatus === 'function') showSyncStatus('El permiso con señalización pasa a ' + hoy + ' €' + (hoy === PERMISO_SI_BASAURI ? ' (Basauri)' : ''), 5000);
+  }
+  ['focusin', 'change', 'focusout'].forEach(function (ev) {
+    if (document.addEventListener) document.addEventListener(ev, function (e) { if (e.target && (e.target.id === 'f_rec' || e.target.id === 'f_ent')) permisoSegunDireccion(ev); });
+  });
   function _cambia(clave, el, on, nuevo) {
     if (!el) return;
     if (_textosDeAntes[clave] === undefined) _textosDeAntes[clave] = el.textContent;

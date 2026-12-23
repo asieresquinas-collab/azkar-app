@@ -1,0 +1,21 @@
+'use strict';
+// v783 · EL PERMISO CON SEÑALIZACIÓN DE BASAURI, SIEMPRE A 110 € (Asier, 23-dic-2026). Con las funciones REALES del fichero.
+const fs = require('fs'), path = require('path');
+const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+let bien = 0, mal = 0; const c = (n, x, d) => { if (x) { bien++; console.log('  ✅ ' + n); } else { mal++; console.log('  ❌ ' + n + (d ? '  →  ' + d : '')); } };
+const i = h.indexOf('  var RESERVA_GRUA = '), j = h.indexOf('  // ── Montaje ──', i), P = 'Permiso CON señalización';
+const rec = { value: '' }, ent = { value: '' }; let grua = false, filas = [], cuentas = 0;
+const fila = (n, p) => { const r = { c: { value: n }, p: { value: String(p) } }; return { r, querySelector: () => r.c, querySelectorAll: () => [{}, r.p] }; };
+const document = { getElementById: (id) => ({ f_rec: rec, f_ent: ent }[id] || null), querySelectorAll: () => filas }, F = { [P]: 90, 'Permiso SIN señalización': 50 };
+const cambia = new Function('window', 'document', 'esGrua', 'CA', 'PERMISO_SI', 'PERMISO_SI_BASAURI', 'PRECIOS_FLAT', h.slice(i, j) + '\nreturn permisoSegunDireccion;')({}, document, () => grua, () => { cuentas++; }, 90, 110, F);
+rec.value = 'Gran Vía 1, Bilbao'; ent.value = 'Nagusia 3, Basauri';
+c('A1 · 🛑 el catálogo da 110 si la entrega es en Basauri', F[P] === 110);
+grua = true; c('A2 · con la grúa solo cuenta donde se pone', F[P] === 90); grua = false;
+rec.value = 'Kareaga 4, 48970'; ent.value = ''; c('A3 · 🛑 y si la recogida es en Basauri', F[P] === 110);
+rec.value = 'Gran Vía 1, Bilbao'; c('A4 · 🛑 en lo demás, 90, y el de sin señalización a 50', F[P] === 90 && F['Permiso SIN señalización'] === 50 && Object.keys(F).length === 2);
+filas = [fila(P, 90), fila('Sofá', 90), fila(P, 75)];
+cambia('focusin'); ent.value = 'Nagusia 3, Basauri'; cambia('change');
+c('B1 · 🛑 al cambiar la dirección a mano cambia la línea; ni el sofá ni un precio puesto a mano', filas.map(f => String(f.r.p.value)).join() === '110,90,75' && cuentas === 1, filas.map(f => f.r.p.value).join());
+cambia('focusout'); c('B2 · una sola vez', cuentas === 1);
+cambia('focusin'); ent.value = 'Zaballa 2, Barakaldo'; cambia('change'); c('B3 · y al volver, 90', String(filas[0].r.p.value) === '90');
+console.log('\n  ' + bien + ' bien · ' + mal + ' mal'); process.exit(mal ? 1 : 0);
