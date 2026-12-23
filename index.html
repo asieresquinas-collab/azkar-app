@@ -3360,6 +3360,7 @@ function _limpiarDtoMedida() {
 //  el mapa, las horas, los kilómetros y hasta dónde se puede bajar. La cuenta la hace el servidor (/api/encaje).
 //  Las horas que escriba Asier mandan sobre las de la app. 🛑 Aquí no se cambia ningún precio ni se escribe a nadie:
 //  el botón solo deja puesto el porcentaje en la casilla, y se aplica con «Aplicar a todo» como siempre.
+//  v784 · solo salen clientes que han llamado, escrito o pedido precio esta semana, que pillan de camino y que caben en el día.
 // ══════════════════════════════════════════════════════════════════════════
 var _enc = { firma: '', desde: 0, hecha: '', pide: 0, datos: null, abierto: false, cual: 0, mapa: null };
 function _encEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -3385,34 +3386,68 @@ function _encJuntos(j) {
   if (!j) return '';
   return '<div style="margin-top:6px"><b>' + _encEsc('El ' + j.dia_texto + ' ya tiene además ' + j.con.map(function (o) { return o.nombre + ' (' + o.ref + ')'; }).join(' y ')) + '.</b> Todo el día: <b>' + _encEsc(j.total) + '</b> y <b>' + j.km + ' km</b>' + (j.cabe ? '' : ' <b style="color:#8a2f1d">— se pasa de ocho horas</b>') + '.</div>' + _encTramos(j.tramos);
 }
+// v784 · Asier, 23-dic: «ponme qué día quieren, qué es lo que quieren llevar, cuándo se les dio el presupuesto, a cuánto se puede
+//  ajustar y cuántas horas se tarda; para juntar tenemos que saber muy bien lo que es». Una tarjeta por cliente, con su botón de llamar.
+function _encEur(x) { return Number(x || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }) + ' €'; }
+function _encMay(x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); }
+var _encBlanco = 'background:#fff;color:#14452a;border:1px solid #8fb89d', _encVerde = 'background:#14452a;color:#fff';
+function _encDecir(titulo, texto) {
+  return texto ? '<div style="margin-top:10px;font-weight:700">' + _encEsc(titulo) + '</div><div style="margin-top:4px;background:#fff;border-left:4px solid #14452a;border-radius:4px;padding:9px 11px">' + _encEsc(texto) + '</div><button type="button" onclick="encajeCopiar(this)" style="' + _encBtn + _encVerde + ';margin-top:6px">Copiar</button>' : '';
+}
+function _encCuantas(id, min, i) {
+  return '<input type="text" inputmode="decimal" id="' + id + '" value="' + _encH(min) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas <button type="button" onclick="encajeHoras(\'' + id + '\',' + i + ')" style="' + _encBtn + _encBlanco + '">Guardar horas</button>';
+}
+function _encPersona(o, i) {
+  var fila = function (n, v) { return v ? '<div style="margin-top:4px"><b>' + n + '</b> ' + _encEsc(v) + '</div>' : ''; }, tel = String(o.tel || '');
+  return '<div style="margin-top:10px;background:#fff;border:1px solid #b9d8c3;border-radius:8px;padding:11px 13px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:19px;font-weight:800">' + _encEsc(o.nombre + ' (' + o.ref + ')') + '</div><div>' + _encEsc(o.abierto ? o.contacto + (o.escrito ? '. ' + o.escrito : '') : 'Ya está cerrado: a este no hay que llamarle') + '</div></div>'
+    + (o.abierto && tel.length === 9 ? '<a href="tel:+34' + _encEsc(tel) + '" style="' + _encBtn + _encVerde + ';text-decoration:none;display:inline-flex;align-items:center">Llamar</a>' : '') + '</div>'
+    + fila('Lleva:', (o.lleva || o.pidio || o.dijo || 'no está apuntado, pregúntaselo') + (o.aparte ? '. Además, ' + o.aparte : ''))
+    + fila('De:', o.casa_rec || o.recogida) + fila('A:', o.casa_ent || o.entrega) + (o.abierto ? fila('Día:', o.quiere) : '') + fila('Precio:', (o.dado || 'Presupuesto') + ', ' + _encEur(o.base * 1.21) + ' con IVA')
+    + (o.oferta < o.base - 1 ? '<div style="margin-top:4px;font-size:18px;font-weight:800;color:#1a7a3f">Se lo puedes dejar en ' + _encEur(o.oferta * 1.21) + ' con IVA</div>' : '')
+    + '<div style="margin-top:7px"><b>Tarda:</b> ' + _encCuantas('enc-h-' + i, o.minutos, i) + '</div>' + (o.nota ? '<div style="margin-top:6px;font-size:14px">' + _encEsc(o.nota) + '</div>' : '')
+    + (o.abierto ? _encDecir('Para decirle a ' + o.nombre.split(' ')[0] + ':', o.frase) + '<div style="margin-top:8px"><button type="button" onclick="encajeFuera(' + i + ')" style="' + _encBtn + 'background:#fff;color:#8a2f1d;border:1px solid #d9a79c">Este ya no quiere</button></div>' : '') + '</div>';
+}
+function _encPorQue(d) {
+  var l = (d && d.semana) || []; if (!l.length) return '';
+  return '<details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0;font-weight:700">Por qué no ' + ((d.encajes || []).length ? 'los demás de esta semana' : 'los de esta semana') + ' (' + l.length + ')</summary><ul style="margin:2px 0 0;padding-left:20px">' + l.map(function (x) { return '<li>' + _encEsc(x.nombre + ' (' + x.ref + '): ' + x.motivo + '.') + '</li>'; }).join('') + '</ul></details>';
+}
 function _encPintar(aviso) {
   var c = document.getElementById('encaje-caja'); if (!c) return;
   if (_enc.mapa) { try { _enc.mapa.remove(); } catch (e) {} _enc.mapa = null; }
   var d = _enc.datos, l = (d && d.encajes) || [], h = '<div style="font-weight:800;font-size:15px;letter-spacing:.5px">¿ENCAJA CON OTRO CLIENTE?</div>' + (aviso ? '' : _encJuntos(d && d.juntos));
-  var mirar = '<button type="button" onclick="mirarEncaje(true)" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">' + (d ? 'Volver a mirar' : 'Mirar') + '</button>';
+  var mirar = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" onclick="mirarEncaje(true)" style="' + _encBtn + _encVerde + '">' + (d ? 'Volver a mirar' : 'Mirar') + '</button><button type="button" onclick="encajeSemana()" style="' + _encBtn + _encBlanco + '">A quién puedo juntar esta semana</button></div><div id="enc-semana" style="white-space:pre-line;margin-top:8px"></div>';
   if (aviso) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(aviso) + '</div>' + (/^Mirando/.test(aviso) ? '' : mirar); return; }
   if (!d) { c.innerHTML = h + mirar; return; }
+  var misHoras = d.ficha ? '<div style="margin-top:12px">Este trabajo son ' + _encCuantas('enc-h-mia', d.ficha.minutos, 'null') + (d.ficha.horas_de === 'tuyas' ? ' Las pusiste tú.' : ' Es aproximado, corrígelo si no es.') + '</div>' : '';
+  // el de día entero: «se le da el precio, y si lo acepta, bien»
+  if (d.grande) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc(d.motivo) + '</div>' + misHoras + mirar; return; }
   if (d.motivo) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(d.motivo) + '</div>' + ((d.cerrada || d.lejos) && !d.juntos ? '' : mirar); return; }
-  var misHoras = '<div style="margin-top:10px">Este trabajo son <input type="text" inputmode="decimal" id="enc-h-mia" value="' + _encH(d.ficha.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas'
-    + (d.ficha.horas_de === 'tuyas' ? ' (las pusiste tú)' : ' (aproximado, corrígelo si no es)') + ' <button type="button" onclick="encajeHoras(\'enc-h-mia\',null)" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button></div>';
-  if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px">Ahora mismo no encaja con nadie en ocho horas. El precio se queda como está.</div>' + misHoras + mirar; return; }
+  if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">Esta semana no hay nadie que encaje con este.</div><div>El precio se queda como está.</div>' + _encDecir('Para decirle, si es pequeño:', d.espera) + misHoras + _encPorQue(d) + (d.aviso_agenda ? '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>' : '') + mirar; return; }
   if (_enc.cual >= l.length) _enc.cual = 0;
   var e = l[_enc.cual], nombres = function (x) { return x.otros.map(function (o) { return o.nombre + ' (' + o.ref + ')'; }).join(' y '); };
-  h += '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc((l[0].cabe === 'si' ? 'Sí, ' : 'Justo, ') + (l[0].dia ? 'el ' + l[0].dia_texto : 'sin día puesto') + ', con ' + nombres(l[0])) + '</div>';
-  if (!_enc.abierto) { c.innerHTML = h + '<button type="button" onclick="encajeAbrir()" style="' + _encBtn + 'background:#14452a;color:#fff;margin-top:8px">Ver el mapa y el precio</button>'; return; }
-  if (l.length > 1) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + l.map(function (x, i) { return '<button type="button" onclick="encajeElegir(' + i + ')" style="' + _encBtn + (i === _enc.cual ? 'background:#14452a;color:#fff' : 'background:#fff;color:#14452a;border:1px solid #8fb89d') + '">' + _encEsc(x.otros[0].nombre.split(' ')[0] + (x.dia ? ' · ' + x.dia.slice(8) + '/' + x.dia.slice(5, 7) : '')) + '</button>'; }).join('') + '</div>';
-  h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>';
-  h += '<div style="margin-top:8px"><b>' + _encEsc((e.dia ? e.dia_texto.charAt(0).toUpperCase() + e.dia_texto.slice(1) : 'Sin día puesto') + ', con ' + nombres(e)) + '</b>, ' + _encEsc(e.estado ? e.estado + '.' : (e.clase === 'cerrado' ? 'que ya está cerrado.' : 'que está sin cerrar.')) + (e.trabajos === 3 ? ' <b>Tres en un día.</b>' : '') + '</div>';
-  h += '<div>Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.</div>' + _encTramos(e.tramos);
-  h += '<div style="margin-top:8px;font-weight:700">' + _encEsc(e.consejo) + '</div>';
-  if (e.frase) h += '<div style="margin-top:8px;background:#fff;border-left:4px solid #14452a;border-radius:4px;padding:9px 11px"><span id="enc-frase">' + _encEsc(e.frase) + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" onclick="encajeCopiar(this)" style="' + _encBtn + 'background:#14452a;color:#fff">Copiar para el cliente</button>'
-    + (e.precio.baja ? '<button type="button" onclick="encajePorcentaje(' + Number(e.precio.baja) + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Preparar el ' + Number(e.precio.baja) + ' %</button>' : '') + '</div>';
-  if (e.avisos.length) h += '<ul style="margin:10px 0 0;padding-left:20px">' + e.avisos.map(function (a) { return '<li>' + _encEsc(a) + '</li>'; }).join('') + '</ul>';
-  h += misHoras;
-  h += e.otros.map(function (o, i) { return '<div style="margin-top:8px">' + _encEsc(o.nombre) + ' son <input type="text" inputmode="decimal" id="enc-h-' + i + '" value="' + _encH(o.minutos) + '" style="width:62px;padding:9px;font-size:16px;border:1px solid #8fb89d;border-radius:6px;text-align:center"> horas <button type="button" onclick="encajeHoras(\'enc-h-' + i + '\',' + i + ')" style="' + _encBtn + 'background:#fff;color:#14452a;border:1px solid #8fb89d">Guardar horas</button>'
-    + ((o.abierto === undefined ? e.clase === 'abierto' : o.abierto) ? ' <button type="button" onclick="encajeFuera(' + i + ')" style="' + _encBtn + 'background:#fff;color:#8a2f1d;border:1px solid #d9a79c">Este ya no quiere</button>' : '') + '</div>'; }).join('');
+  var dia = function (x) { return x.dia ? 'el ' + x.dia_texto : (x.dia_libre ? 'sin día puesto (el primero libre, el ' + x.dia_libre_texto + ')' : 'sin día puesto'); };
+  h += '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc((l[0].cabe === 'si' ? 'Sí, ' : 'Justo, ') + dia(l[0]) + ', con ' + nombres(l[0])) + '</div>';
+  if (!_enc.abierto) { c.innerHTML = h + '<button type="button" onclick="encajeAbrir()" style="' + _encBtn + _encVerde + ';margin-top:8px">Ver qué lleva y a cuánto se lo dejo</button>'; return; }
+  if (l.length > 1) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + l.map(function (x, i) { return '<button type="button" onclick="encajeElegir(' + i + ')" style="' + _encBtn + (i === _enc.cual ? _encVerde : _encBlanco) + '">' + _encEsc(x.otros.map(function (o) { return o.nombre.split(' ')[0]; }).join(' + ') + (x.dia ? ' · ' + x.dia.slice(8) + '/' + x.dia.slice(5, 7) : '')) + '</button>'; }).join('') + '</div>';
+  if (_enc.cual) h += '<div style="margin-top:8px;font-weight:700">' + _encEsc(_encMay(dia(e)) + ', con ' + nombres(e)) + '</div>';
+  h += e.otros.map(_encPersona).join('');
+  // este cliente: el precio de ahora, el nuevo y lo que se le dice
+  h += '<div style="margin-top:12px;font-size:18px;font-weight:700">Este cliente: ' + _encEsc(_encEur(d.ficha.base * 1.21) + ' con IVA' + (e.con_precio && e.precio.baja ? '. Se lo puedes dejar en ' + _encEur(e.precio.base * 1.21) : '')) + '</div>' + _encDecir('Para decirle:', e.frase)
+    + (e.con_precio && e.precio.baja ? ' <button type="button" onclick="encajePorcentaje(' + Number(e.precio.baja) + ')" style="' + _encBtn + _encBlanco + '">Preparar el ' + Number(e.precio.baja) + ' %</button>' : '');
+  h += '<div style="margin-top:12px">Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.' + (e.trabajos === 3 ? ' <b>Tres en un día.</b>' : '') + '</div>'
+    + (e.con_precio && e.precio.baja ? '<div>Te quedan <b>' + _encEsc(_encEur(e.precio.dia)) + '</b> sin IVA. Para no perder hacen falta ' + _encEsc(_encEur(e.precio.minimo)) + '.</div>' : '<div style="margin-top:4px;font-weight:700">' + _encEsc(e.consejo) + '</div>');
+  if (e.avisos.length) h += '<ul style="margin:8px 0 0;padding-left:20px">' + e.avisos.map(function (a) { return '<li>' + _encEsc(a) + '</li>'; }).join('') + '</ul>';
+  h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>' + _encTramos(e.tramos) + misHoras + _encPorQue(d);
   if (d.aviso_agenda) h += '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>';
   c.innerHTML = h + mirar; _encMapa(d, e);
+}
+// Todos los pequeños de la semana cruzados entre sí: a quién llamar y qué decirle (lo mismo que llega por Telegram por la mañana)
+function encajeSemana() {
+  var div = document.getElementById('enc-semana'); if (!div) return; div.textContent = 'Mirando a todos los de esta semana…';
+  fetch(RAILWAY_API + '/api/encaje/semana', { headers: apiHeaders() }).then(function (r) { return r.json(); })
+    .then(function (d) { var x = document.getElementById('enc-semana'); if (x) x.textContent = String(d.texto || d.motivo || 'No he podido mirarlo. Prueba en un rato.').replace(/^🧩 /, ''); })
+    .catch(function () { var x = document.getElementById('enc-semana'); if (x) x.textContent = 'No he podido mirarlo. Prueba en un rato.'; });
 }
 function _encH(min) { return String(Math.round(min / 30) / 2).replace('.', ','); }
 function encajeAbrir() { _enc.abierto = true; _encPintar(''); }
@@ -3423,7 +3458,7 @@ function encajePorcentaje(p) {
   try { document.getElementById('dto-medida').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
 }
 function encajeCopiar(b) {
-  var t = (document.getElementById('enc-frase') || {}).textContent || '';
+  var t = (b.previousElementSibling || {}).textContent || '';
   var ya = function () { b.textContent = 'Copiado'; }, no = function () { b.textContent = 'No se ha podido copiar'; };
   try { navigator.clipboard.writeText(t).then(ya, no); } catch (e) { no(); }
 }
@@ -6921,7 +6956,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v783';
+var APP_VERSION = 'v784';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
