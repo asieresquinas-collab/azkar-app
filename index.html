@@ -3361,6 +3361,7 @@ function _limpiarDtoMedida() {
 //  Las horas que escriba Asier mandan sobre las de la app. 🛑 Aquí no se cambia ningún precio ni se escribe a nadie:
 //  el botón solo deja puesto el porcentaje en la casilla, y se aplica con «Aplicar a todo» como siempre.
 //  v784 · solo salen clientes que han llamado, escrito o pedido precio esta semana, que pillan de camino y que caben en el día.
+//  v785 · y si se acerca un día sin nada, a cuánto se le puede dejar ese día («es mejor trabajar por 300 que no trabajar»).
 // ══════════════════════════════════════════════════════════════════════════
 var _enc = { firma: '', desde: 0, hecha: '', pide: 0, datos: null, abierto: false, cual: 0, mapa: null };
 function _encEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -3412,6 +3413,15 @@ function _encPorQue(d) {
   var l = (d && d.semana) || []; if (!l.length) return '';
   return '<details style="margin-top:12px"><summary style="cursor:pointer;padding:8px 0;font-weight:700">Por qué no ' + ((d.encajes || []).length ? 'los demás de esta semana' : 'los de esta semana') + ' (' + l.length + ')</summary><ul style="margin:2px 0 0;padding-left:20px">' + l.map(function (x) { return '<li>' + _encEsc(x.nombre + ' (' + x.ref + '): ' + x.motivo + '.') + '</li>'; }).join('') + '</ul></details>';
 }
+// v785 · El último cartucho: primero se da el precio y, si no se decide, un día que está vacío. El precio y la frase vienen del servidor,
+//  los mismos que dice Azkarin. 🛑 El botón solo deja puesto el porcentaje en la casilla.
+function _encVacio(v, hayPareja) {
+  if (!v || !v.para) return '';
+  var p = Number(v.baja) || 0;
+  return '<div style="margin-top:12px;background:#FFF6DF;border:1px solid #E3C878;border-radius:8px;padding:11px 13px;color:#4A3606"><div style="font-size:18px;font-weight:800">' + _encEsc((hayPareja ? 'Si no se juntan, el ' : 'El ') + v.para + ' lo tienes vacío' + (v.justo ? ', y es el día que quiere' : '') + '.') + '</div>'
+    + '<div style="margin-top:3px">' + (p ? 'Primero dale su precio. Si no se decide, ese día se lo puedes dejar en <b style="font-size:18px;white-space:nowrap">' + _encEsc(_encEur(v.oferta * 1.21)) + '</b> con IVA, en vez de <span style="white-space:nowrap">' + _encEsc(_encEur(v.base * 1.21)) + '.</span>' : 'Ofréceselo ese día, al precio que tiene.') + '</div>'
+    + _encDecir('Para decirle:', v.frase) + (p ? ' <button type="button" onclick="encajePorcentaje(' + p + ')" style="' + _encBtn + _encBlanco + '">Preparar el ' + p + ' %</button>' : '') + '</div>';
+}
 function _encPintar(aviso) {
   var c = document.getElementById('encaje-caja'); if (!c) return;
   if (_enc.mapa) { try { _enc.mapa.remove(); } catch (e) {} _enc.mapa = null; }
@@ -3421,9 +3431,9 @@ function _encPintar(aviso) {
   if (!d) { c.innerHTML = h + mirar; return; }
   var misHoras = d.ficha ? '<div style="margin-top:12px">Este trabajo son ' + _encCuantas('enc-h-mia', d.ficha.minutos, 'null') + (d.ficha.horas_de === 'tuyas' ? ' Las pusiste tú.' : ' Es aproximado, corrígelo si no es.') + '</div>' : '';
   // el de día entero: «se le da el precio, y si lo acepta, bien»
-  if (d.grande) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc(d.motivo) + '</div>' + misHoras + mirar; return; }
+  if (d.grande) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">' + _encEsc(d.motivo) + '</div>' + _encVacio(d.vacio) + misHoras + mirar; return; }
   if (d.motivo) { c.innerHTML = h + '<div style="margin-top:5px">' + _encEsc(d.motivo) + '</div>' + ((d.cerrada || d.lejos) && !d.juntos ? '' : mirar); return; }
-  if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">Esta semana no hay nadie que encaje con este.</div><div>El precio se queda como está.</div>' + _encDecir('Para decirle, si es pequeño:', d.espera) + misHoras + _encPorQue(d) + (d.aviso_agenda ? '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>' : '') + mirar; return; }
+  if (!l.length) { c.innerHTML = h + '<div style="margin-top:5px;font-size:18px;font-weight:700">Esta semana no hay nadie que encaje con este.</div>' + (d.vacio && d.vacio.baja ? '' : '<div>El precio se queda como está.</div>') + (d.vacio ? _encVacio(d.vacio) : _encDecir('Para decirle, si es pequeño:', d.espera)) + misHoras + _encPorQue(d) + (d.aviso_agenda ? '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>' : '') + mirar; return; }
   if (_enc.cual >= l.length) _enc.cual = 0;
   var e = l[_enc.cual], nombres = function (x) { return x.otros.map(function (o) { return o.nombre + ' (' + o.ref + ')'; }).join(' y '); };
   var dia = function (x) { return x.dia ? 'el ' + x.dia_texto : (x.dia_libre ? 'sin día puesto (el primero libre, el ' + x.dia_libre_texto + ')' : 'sin día puesto'); };
@@ -3438,7 +3448,7 @@ function _encPintar(aviso) {
   h += '<div style="margin-top:12px">Todo el día: <b>' + _encEsc(e.total) + '</b> y <b>' + e.km + ' km</b>, saliendo del pabellón y volviendo.' + (e.trabajos === 3 ? ' <b>Tres en un día.</b>' : '') + '</div>'
     + (e.con_precio && e.precio.baja ? '<div>Te quedan <b>' + _encEsc(_encEur(e.precio.dia)) + '</b> sin IVA. Para no perder hacen falta ' + _encEsc(_encEur(e.precio.minimo)) + '.</div>' : '<div style="margin-top:4px;font-weight:700">' + _encEsc(e.consejo) + '</div>');
   if (e.avisos.length) h += '<ul style="margin:8px 0 0;padding-left:20px">' + e.avisos.map(function (a) { return '<li>' + _encEsc(a) + '</li>'; }).join('') + '</ul>';
-  h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>' + _encTramos(e.tramos) + misHoras + _encPorQue(d);
+  h += '<div id="encaje-mapa" style="height:260px;border-radius:8px;margin-top:10px;background:#dfe9e2;position:relative;z-index:0"></div>' + _encTramos(e.tramos) + _encVacio(d.vacio, true) + misHoras + _encPorQue(d);
   if (d.aviso_agenda) h += '<div style="margin-top:8px">' + _encEsc(d.aviso_agenda) + '</div>';
   c.innerHTML = h + mirar; _encMapa(d, e);
 }
@@ -6956,7 +6966,7 @@ function waMandar() {
     })
     .catch(function (e) { btn.disabled = false; btn.innerHTML = 'Mandar &#10148;'; alert('No ha salido: ' + (e && e.message)); });
 }
-var APP_VERSION = 'v784';
+var APP_VERSION = 'v785';
 // v412 · La marca de agua de abajo a la derecha llevaba 'v399' ESCRITO A MANO desde la
 // v399. Cada version nueva cambiaba APP_VERSION pero el cartelito seguia diciendo v399:
 // la app se actualizaba perfectamente y parecia clavada. Ahora se pinta con la de verdad.
