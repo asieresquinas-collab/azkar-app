@@ -22,8 +22,7 @@ try {
 } catch (e) {
   try { JSDOM = require('/tmp/node_modules/jsdom').JSDOM; }
   catch (e2) {
-    console.log('⚠️  Falta jsdom (npm install jsdom). No puedo probar el botón.');
-    process.exit(2);
+    JSDOM = null;   // no está instalado: se usa el navegador pequeño de más abajo
   }
 }
 
@@ -65,17 +64,44 @@ const CODIGO_OSCAR = recortar(
 const HTML_VENTANA = recortar('<div id="chatbot-oscar">', '<div id="chatbot-historial">', 'la ventanita');
 const HTML_BOTON = recortar('<button id="chatbot-oscar-btn"', '</button>', 'el botón') + '</button>';
 
+// ── Sin jsdom: un navegador pequeño ──────────────────────────────────────────
+// Solo sabe lo que usa el botón: buscar por id, poner y quitar clases, escribir dentro y pasar el toque al de fuera.
+// Los nodos (id, clases y quién está dentro de quién) se sacan del HTML de la app, no se escriben a mano.
+function navegadorPequeno(html) {
+  const els = {}, pila = [];
+  const nodo = (id, clase, padre) => {
+    let cs = new Set(String(clase || '').split(/\s+/).filter(Boolean));
+    const n = { id, innerHTML: '', title: '', parentNode: padre || null, _oye: {},
+      classList: { add: (...c) => c.forEach(x => cs.add(x)), remove: (...c) => c.forEach(x => cs.delete(x)), contains: c => cs.has(c) },
+      addEventListener(tipo, f) { (n._oye[tipo] = n._oye[tipo] || []).push(f); },
+      dispatchEvent(ev) { ev.target = n; for (let p = n; p; p = ev.bubbles ? p.parentNode : null) (p._oye[ev.type] || []).forEach(f => f.call(p, ev)); return true; } };
+    Object.defineProperty(n, 'className', { get: () => [...cs].join(' '), set: v => { cs = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+    return n;
+  };
+  const re = /<(\/?)(div|button|h3|p)\b([^>]*)>/g; let m;
+  while ((m = re.exec(html))) {
+    if (m[1]) { pila.pop(); continue; }
+    const id = (m[3].match(/\bid="([^"]+)"/) || [])[1], n = nodo(id || '', (m[3].match(/\bclass="([^"]*)"/) || [])[1], pila[pila.length - 1]);
+    if (id) els[id] = n;
+    pila.push(n);
+  }
+  const win = vm.createContext({ console });
+  win.window = win;
+  win.document = { getElementById: id => els[id] || null };
+  win.MouseEvent = function (type, o) { this.type = type; this.bubbles = !!(o && o.bubbles); };
+  return win;
+}
+
 // ── Montar el "navegador" ────────────────────────────────────────────────────
 // Devuelve { win, doc, llamadas, responder, addMsgs }
 function montar(respuestas) {
-  const dom = new JSDOM(
-    '<!DOCTYPE html><html><body>' +
+  const pagina = '<!DOCTYPE html><html><body>' +
     '<div id="chatbot-header">' + HTML_BOTON + '</div>' +
     HTML_VENTANA +
-    '</body></html>',
-    { runScripts: 'outside-only', url: 'https://asieresquinas-collab.github.io/azkar-app/' }
-  );
-  const win = dom.window;
+    '</body></html>';
+  const win = JSDOM
+    ? new JSDOM(pagina, { runScripts: 'outside-only', url: 'https://asieresquinas-collab.github.io/azkar-app/' }).window
+    : navegadorPequeno(pagina);
   const llamadas = [];
   const addMsgs = [];
 

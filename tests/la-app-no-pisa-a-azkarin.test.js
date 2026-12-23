@@ -111,7 +111,7 @@ function montar(nube, opts) {
 
   console.log('\n══ F · LO QUE TOCA EL USUARIO SE APUNTA ══');
   c('F1 · hay un oyente de input/change que apunta campos y artículos tocados', /document\.addEventListener\('input', _toca, true\)/.test(H) && /window\._rowsTocadasTs = Date\.now\(\)/.test(H));
-  c('F2 · añadir o quitar una fila cuenta como tocar (AR / DR)', /function AR\(c,z,u,p,d,tm,tam\)\{\n  if \(!window\._presupuestoLoading\) window\._rowsTocadasTs = Date\.now\(\)/.test(H) && /function DR\(id\)\{\n  if \(!window\._presupuestoLoading\) window\._rowsTocadasTs = Date\.now\(\)/.test(H));
+  c('F2 · añadir o quitar una fila cuenta como tocar (AR / DR)', /function AR\(c,z,u,p,d,tm,tam(?:,tmm)?\)\{[^\n]*\n  if \(!window\._presupuestoLoading\) window\._rowsTocadasTs = Date\.now\(\)/.test(H) && /function DR\(id\)\{\n  if \(!window\._presupuestoLoading\) window\._rowsTocadasTs = Date\.now\(\)/.test(H));
   c('F3 · al cargar una ficha se olvida lo tocado', (H.match(/window\._camposTocados = \{\}; window\._rowsTocadasTs = 0;/g) || []).length >= 3);
   c('F4 · 🛑 onSnapshot: el chat de Azkarin NO cuenta como «editando la ficha»', /activeEl\.id !== 'chatbot-input'/.test(H) && /activeEl\.closest\('#page-presupuesto'\)/.test(H));
   c('F5 · 🛑 y ya no sube el sello cuando no recarga', /window\._nubeMasNuevaTs = remoteTs;/.test(H) && !/Actualizar timestamp para no repetir el aviso\n\s*window\._lastSavedTimestamp = remoteTs;/.test(H));

@@ -19,6 +19,14 @@ const fs = require('fs');
 const cp = require('child_process');
 const path = require('path');
 
+// aapt y apksigner: los del PATH o, si no están ahí, los de la carpeta de herramientas de Android de este PC.
+const _HERR = process.env.ANDROID_HERRAMIENTAS || path.join(require('os').homedir(), 'IA', 'android-herramientas');
+const _primera = (d, re) => { try { const f = fs.readdirSync(d).filter(x => re.test(x)).sort().pop(); return f ? path.join(d, f) : null; } catch (e) { return null; } };
+const _BT = _primera(path.join(_HERR, 'build-tools'), /^android-/), _JDK = _primera(path.join(_HERR, 'jdk17'), /^jdk-/);
+const _hay = f => !!f && fs.existsSync(f), _exe = process.platform === 'win32' ? '.exe' : '';
+const AAPT = _BT && _hay(path.join(_BT, 'aapt' + _exe)) ? '"' + path.join(_BT, 'aapt' + _exe) + '"' : 'aapt';
+const APKSIGNER = _BT && _JDK && _hay(path.join(_BT, 'lib', 'apksigner.jar')) ? '"' + path.join(_JDK, 'bin', 'java' + _exe) + '" -jar "' + path.join(_BT, 'lib', 'apksigner.jar') + '"' : 'apksigner';
+
 // La versión que se está publicando AHORA y la anterior (para comparar la firma).
 // Subir estos cuatro valores es lo único que hay que tocar aquí al sacar una APK nueva.
 // 3-sep-2026: la versión ya no se clava aquí (el banco se quedó en la 1.19 mientras la
@@ -383,7 +391,7 @@ t('B2 · widgets-version.json cuadra con la APK y el enlace existe de verdad', (
 
 // B3 — la APK publicada dice de verdad la versión nueva (no es la de antes renombrada).
 t('B3 · la APK publicada dice de verdad versionCode ' + VC + ' / versionName ' + VN + ' (aapt)', () => {
-  const out = cp.execSync('aapt dump badging ' + path.join(APP, 'apk', APK),
+  const out = cp.execSync(AAPT + ' dump badging ' + path.join(APP, 'apk', APK),
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert(out.includes("versionCode='" + VC + "'"), 'la APK no dice versionCode ' + VC + ':\n     ' + out.split('\n')[0]);
   assert(out.includes("versionName='" + VN + "'"), 'la APK no dice versionName ' + VN);
@@ -393,7 +401,7 @@ t('B3 · la APK publicada dice de verdad versionCode ' + VC + ' / versionName ' 
 // B4 — MISMA FIRMA que la anterior: si cambia, Asier tendría que DESINSTALAR.
 t('B4 · la APK va firmada con la MISMA llave que la anterior (si no, habría que desinstalar)', () => {
   const huella = f => {
-    const out = cp.execSync('apksigner verify --print-certs ' + path.join(APP, 'apk', f),
+    const out = cp.execSync(APKSIGNER + ' verify --print-certs ' + path.join(APP, 'apk', f),
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const d = (out.match(/certificate SHA-256 digest:\s*([0-9a-f]{64})/i) || [])[1];
     const dn = (out.match(/certificate DN:\s*(.+)/) || [])[1];
@@ -418,7 +426,7 @@ t('B5 · azkar-widgets.apk y ' + APK + ' son el mismo fichero (byte a byte)', ()
 
 // B6 — lo nuevo va DENTRO de la APK, no solo en el fuente.
 t('B6 · los cuatro widgets y la pantalla de los botones están DENTRO de la APK publicada', () => {
-  const out = cp.execSync('aapt dump xmltree ' + path.join(APP, 'apk', APK) + ' AndroidManifest.xml',
+  const out = cp.execSync(AAPT + ' dump xmltree ' + path.join(APP, 'apk', APK) + ' AndroidManifest.xml',
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert(/WidgetRepaso/.test(out), 'la APK no lleva el receiver WidgetRepaso');
   assert(/REFRESCAR_REPASO/.test(out), 'la APK no lleva la orden REFRESCAR_REPASO');
@@ -433,7 +441,7 @@ t('B6 · los cuatro widgets y la pantalla de los botones están DENTRO de la APK
 // el fuente, el botón naranja de la tablet no abriría nada y habría que teclear el código
 // a mano — que es justo lo que este trabajo venía a evitar.
 t('B6b · la APK publicada acepta de verdad el enlace azkarwidget://equipo (no solo el fuente)', () => {
-  const out = cp.execSync('aapt dump xmltree ' + path.join(APP, 'apk', APK) + ' AndroidManifest.xml',
+  const out = cp.execSync(AAPT + ' dump xmltree ' + path.join(APP, 'apk', APK) + ' AndroidManifest.xml',
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert(/"azkarwidget"/.test(out), 'la APK no lleva el esquema azkarwidget: el botón de la tablet no abriría la app');
   assert(/"equipo"/.test(out), 'la APK no lleva el host equipo');
@@ -458,7 +466,7 @@ t('B7 · las dos APK-provider nacen con el alto nuevo (lo de dentro, no solo el 
   [{ n: 'repaso', f: 'res/xml/widget_repaso.xml', src: provider, alto: 250 },
    { n: 'resumen', f: 'res/xml/widget_resumen.xml', src: providerRes, alto: 250 },
    { n: 'equipo', f: 'res/xml/widget_equipo.xml', src: providerEq, alto: 400 }].forEach(p => {
-    const out = cp.execSync('aapt dump xmltree ' + path.join(APP, 'apk', APK) + ' ' + p.f,
+    const out = cp.execSync(AAPT + ' dump xmltree ' + path.join(APP, 'apk', APK) + ' ' + p.f,
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const fuente = a => Number((p.src.match(new RegExp('android:' + a + '="(\\d+)dp"')) || [])[1]);
     ['minHeight', 'minResizeHeight'].forEach(a => assert(dpDe(out, a) === fuente(a),

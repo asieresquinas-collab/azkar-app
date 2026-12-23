@@ -25,7 +25,7 @@ ok('A4 · se acuerda en este aparato (con try, por si el navegador no deja guard
 
 console.log('\n══ B · LOS TOKENS POR SEGUNDO ══');
 const fNum = (HTML.match(/function _azkNum\(n, dec\) \{[\s\S]*?\n  \}\n/) || [''])[0];
-const fTxt = (HTML.match(/function _azkTokensTexto\(tk\) \{[\s\S]*?\n  \}\n/) || [''])[0];
+const fTxt = (HTML.match(/function _azkTokensTexto\(tk(?:, quien)?\) \{[\s\S]*?\n  \}\n/) || [''])[0];
 ok('B0 · están las piezas', !!(fNum && fTxt));
 const T = new Function(fNum + fTxt + '\nreturn _azkTokensTexto;')();
 const casa = T({ entrada: 25000, salida: 540, cache: 23350, llamadas: 2, segundos: 11.8, por_segundo: 54, medido: 'escribiendo', leyendo_por_segundo: 1650 });
@@ -33,6 +33,7 @@ ok('B1 · con el ordenador de casa: los tokens por segundo, lo escrito y en cuá
 const nube = T({ entrada: 9000, salida: 300, segundos: 4.2, por_segundo: 71.4, medido: 'de punta a punta' });
 ok('B2 · con uno de fuera: igual, sin la parte de leer', nube === '⚡ 71 tokens por segundo · 300 escritos en 4,2 s', nube);
 ok('B3 · por debajo de diez, con un decimal; y sin tiempo, solo lo escrito (no se inventa la velocidad)', T({ salida: 40, segundos: 5, por_segundo: 8.04 }) === '⚡ 8 tokens por segundo · 40 escritos en 5 s' && T({ salida: 40, por_segundo: 7.5, segundos: 5.3 }) === '⚡ 7,5 tokens por segundo · 40 escritos en 5,3 s' && T({ salida: 40 }) === '⚡ 40 tokens escritos');
+ok('B3b · con quién ha contestado, al final (v753)', T({ salida: 40, segundos: 5, por_segundo: 8 }, 'casa (Qwen)') === '⚡ 8 tokens por segundo · 40 escritos en 5 s · casa (Qwen)', T({ salida: 40, segundos: 5, por_segundo: 8 }, 'casa (Qwen)'));
 ok('B4 · va debajo del mensaje, después de la hora, y solo en lo que se pinta en el momento (no al volver a abrir)', /div\.appendChild\(_hs\); \} catch\(e\)\{\}\s*\n\s*try \{ if \(type === 'bot' && !\(opts && opts\.silencio\)\) _azkTokensEn\(div\); \} catch \(eTk\) \{\}/.test(HTML));
 ok('B5 · no se lee en voz alta (la voz lee el texto del mensaje, no lo que se le añade debajo)', /var cleanForTTS = text\.replace/.test(HTML) && !/cleanForTTS[^\n]*chat-tokens/.test(HTML));
 ok('B6 · se coge de la respuesta por los tres caminos (la normal, la de confirmar y la que esperaba en el buzón)', (HTML.match(/try \{ window\._azkTokensDe\(data\); \} catch \(eTk\) \{\}   \/\/ v742/g) || []).length === 2 && /var r = d\.respuesta;\s*\n\s*try \{ if \(window\._azkTokensDe\) window\._azkTokensDe\(r\); \} catch \(eTk\) \{\}/.test(HTML));

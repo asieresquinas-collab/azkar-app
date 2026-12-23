@@ -57,7 +57,18 @@ function funcionEntera(nombre) {
   return null;
 }
 const SRC_PINTAR_OK = funcionEntera('pintarDistanciaYKm');
-c('0 · pintarDistanciaYKm', !!SRC_PINTAR_OK && /actualizarLineaKm\(kmNum/.test(SRC_PINTAR_OK));
+// v754: la línea de los km se lee y se pone con cuidado; v774: la ficha en blanco vacía el descuento a medida. Se corren las de verdad
+const SRC_KM_LINEA = ['leerLineaKm', '_eurKm754', '_escKm754', 'ponerLineaKmConCuidado'].map(funcionEntera);
+const SRC_DTO = funcionEntera('_limpiarDtoMedida');
+// v762 (sin poder mirar la nube no suben los artículos sin tocar), v764 (EN MARCHA y PAGADO solo los suben sus botones)
+// y v772 (teclear en la referencia no crea otra ficha): también las de verdad
+const _linea = re => (H.match(re) || [''])[0];
+const _iEsc = H.indexOf('window._escudo762 = function');
+const SRC_NUEVAS = [_linea(/^var CAMPOS_SOLO_BOTONES = .*$/m), _iEsc < 0 ? '' : H.slice(_iEsc, H.indexOf('\n};', _iEsc) + 3), _linea(/^window\._aCiegas762 = .*$/m)]
+  .concat(['refParaGuardar', 'refAlTeclear', 'refAlSalir'].map(funcionEntera));
+c('0 · el escudo de la nube, los campos de los botones y la referencia', SRC_NUEVAS.every(Boolean));
+c('0 · pintarDistanciaYKm', !!SRC_PINTAR_OK && /ponerLineaKmConCuidado\(_lineaAntes, kmNum/.test(SRC_PINTAR_OK));
+c('0 · la línea de los km y el descuento a medida', SRC_KM_LINEA.every(Boolean) && /actualizarLineaKm\(kmNum/.test(SRC_KM_LINEA[3]) && !!SRC_DTO);
 
 // ── Un navegador de mentira ──────────────────────────────────────────────────
 function campo(id, valor, tipo) {
@@ -135,6 +146,7 @@ function contexto(doc, extra) {
   ctx.savePresupuesto = async (d) => { ctx._idb[d.id || d.f_ref] = Object.assign({}, d); };
   ctx.queueOfflineOp = nada; ctx.azkarinAnalizarPresupuesto = nada;
   ctx.getDriveNextNumber = async () => ({ nextNumber: 6600, needsCreate: true });
+  vm.runInContext([SRC_DTO].concat(SRC_NUEVAS).filter(Boolean).join('\n'), ctx, { filename: 'piezas-nuevas.js' });
   Object.assign(ctx, extra || {});
   return ctx;
 }
@@ -229,7 +241,7 @@ console.log('\n══ C · 🛑 LOS KM DEL CLIENTE ANTERIOR NO ENTRAN EN EL NUEV
       paradasDelServicio: () => [], pintarBorradorAviso: () => {}
     });
     ctx.actualizarLineaKm = function (km) { ctx._lineas.push(km); }; ctx._lineas = [];
-    corre(ctx, SRC_BLANCO + '\n' + SRC_FECHA + '\n' + SRC_RESTORE + '\n' + srcLoad + '\n' + SRC_PINTAR_OK, 'C');
+    corre(ctx, SRC_BLANCO + '\n' + SRC_FECHA + '\n' + SRC_RESTORE + '\n' + srcLoad + '\n' + SRC_KM_LINEA.join('\n') + '\n' + SRC_PINTAR_OK, 'C');
     ctx._idb['6601'] = { id: '6601', f_ref: '6601', f_nom: 'Cliente A', f_rec: 'Bilbao', f_ent: 'Getxo', rows: [], timestamp: 1 };
     ctx._idb['6602'] = { id: '6602', f_ref: '6602', f_nom: 'Cliente B', f_rec: 'Durango', f_ent: 'Durango', rows: [], timestamp: 2 };
     return ctx.loadPresupuesto('6601').then(() => {

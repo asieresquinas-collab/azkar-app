@@ -34,12 +34,15 @@ function trozo(desde, hasta) {
 const SRC_BLANCO = trozo('function dejarLaFichaEnBlanco(){', '// «↺ Limpiar»');
 const SRC_PISOS = trozo('function limpiarPisos() {', 'function repartirDirecciones');
 const SRC_DIRC = trozo('function dirCompleta(p) {', '// Reparte una dirección');
+const _iDto = H.indexOf('function _limpiarDtoMedida() {');
+const SRC_DTO = _iDto < 0 ? null : H.slice(_iDto, H.indexOf('\n}\n', _iDto) + 3);   // v774: el descuento a medida tampoco se hereda
 
 console.log('\n══ A · LAS FUNCIONES ESTÁN DONDE DEBEN ══');
 c('A1 · existe la función que deja la ficha en blanco', !!SRC_BLANCO);
 c('A2 · y sigue existiendo la que vacía los pisos', !!SRC_PISOS);
 c('A3 · y la que arma la dirección entera', !!SRC_DIRC);
-if (!SRC_BLANCO || !SRC_PISOS || !SRC_DIRC) { console.log('\n  ' + bien + ' bien · ' + (mal + 1) + ' mal'); process.exit(1); }
+c('A4 · y la que vacía el descuento a medida', !!SRC_DTO);
+if (!SRC_BLANCO || !SRC_PISOS || !SRC_DIRC || !SRC_DTO) { console.log('\n  ' + bien + ' bien · ' + (mal + 1) + ' mal'); process.exit(1); }
 
 // ── Un navegador de mentira, con lo justo ────────────────────────────────────
 function campo(id, valor, tipo) {
@@ -55,7 +58,8 @@ function montarDom(pisoRec, pisoEnt) {
     f_rec_pta: campo('f_rec_pta', pisoRec), f_ent_pta: campo('f_ent_pta', pisoEnt),
     f_fecha: campo('f_fecha', '2020-01-01'), f_com: campo('f_com', 'Nadie'),
     f_tipo: campo('f_tipo', 'Local', 'SELECT'), f_pago: campo('f_pago', 'Efectivo', 'SELECT'),
-    tb: campo('tb'), f_ref: campo('f_ref', '6588')
+    tb: campo('tb'), f_ref: campo('f_ref', '6588'),
+    'dto-medida-pct': campo('dto-medida-pct', '10'), 'dto-medida-msg': Object.assign(campo('dto-medida-msg'), { textContent: '✓ 10 % puesto en 32 líneas' })
   };
   const doc = {
     getElementById: id => els[id] || null,
@@ -81,7 +85,7 @@ function correr(pisoRec, pisoEnt, extra) {
   new Function('window', 'document', 'CA', 'SY', '_comercialActual', 'updateGuardamueblesUI',
     'actualizarBannerPromo', 'soltarTarifaKm', 'setAscensor', 'updatePermutaUI',
     'updatePlataformaUI', 'updateOrugaUI', 'rid',
-    SRC_BLANCO + '; dejarLaFichaEnBlanco();')(
+    SRC_DTO + SRC_BLANCO + '; dejarLaFichaEnBlanco();')(
     win, doc, stub, stub, () => 'Asier', stub, stub, stub, stub, stub, stub, stub, 0);
   return { els, win, dir: p => dirCompleta(p) };
 }
@@ -106,6 +110,7 @@ c('C8 · las dos listas desplegables vuelven a su primera opción',
   r.els.f_tipo.selectedIndex === 0 && r.els.f_pago.selectedIndex === 0);
 c('C9 · la fecha es la de hoy', r.els.f_fecha.value === new Date().toISOString().slice(0, 10));
 c('C10 · y el comercial es quien está usando la app', r.els.f_com.value === 'Asier');
+c('C11 · el descuento a medida del cliente anterior no se queda puesto (v774)', r.els['dto-medida-pct'].value === '' && r.els['dto-medida-msg'].textContent === '');
 
 console.log('\n══ D · UN PISO SANO TAMBIÉN SE VA (la ficha es NUEVA) ══');
 let r2 = correr('3º izquierda', '5B');
